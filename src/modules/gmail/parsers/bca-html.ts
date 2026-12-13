@@ -54,21 +54,28 @@ export function transactionTable(html: string, intro: string, fieldNames: Readon
   }
   let result: Map<string, string> | null = null;
   for (const node of visibleNodes(document)) {
-    if (!isElementNode(node) || node.tagName !== "table"
-      || !tableStarts.has(node.sourceCodeLocation?.startTag?.startOffset ?? -1)) continue;
+    if (!isElementNode(node) || node.tagName !== "table") continue;
+    const wrapped = tableStarts.has(node.sourceCodeLocation?.startTag?.startOffset ?? -1);
     const fields = new Map<string, string>();
+    let ambiguous = false;
     const rows = visibleChildren(node).flatMap(child => tableSections.has(child.tagName) ? visibleChildren(child) : [child]);
     for (const row of rows) {
       if (row.tagName !== "tr") continue;
       const cells = visibleChildren(row);
-      if (cells.length !== 3 || cells.some(cell => cell.tagName !== "td")) continue;
-      const key = text(cells[0]);
+      if (![2, 3].includes(cells.length) || cells.some(cell => cell.tagName !== "td")) continue;
+      const label = text(cells[0]);
+      const key = label.replace(/\s*:\s*$/, "");
       if (!fieldNames.has(key)) continue;
-      if (text(cells[1]) !== ":" || fields.has(key)) return null;
-      fields.set(key, text(cells[2]));
+      const value = text(cells.at(-1)!);
+      const separator = cells.length === 3 ? text(cells[1]) === ":" : label.endsWith(":") || value.startsWith(":");
+      if (!separator || fields.has(key)) ambiguous = true;
+      fields.set(key, cells.length === 2 ? value.replace(/^:\s*/, "") : value);
     }
-    if (fields.size !== fieldNames.size) continue;
-    if (result) return null;
+    // The older virtual-account receipt relies on its wrapper. Transfer and
+    // payment receipts can also be identified by their direct transaction rows.
+    if (!wrapped && !fields.has("Transfer Amount") && !fields.has("Transaction Type")) continue;
+    if (!fields.has("Status") || !fields.has("Transaction Date") || !fields.has("Reference No.")) continue;
+    if (ambiguous || result) return null;
     result = fields;
   }
   return result;

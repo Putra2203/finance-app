@@ -68,7 +68,9 @@ Lint, type checking, production build, 35 unit tests and 29 Supabase integration
 
 Synthetic fixtures based on the supplied myBCA table structure verify extraction of the virtual-account top-up principal, total and reported wall time from plain text and a UTF-8 HTML part in multipart mail. The owner filter uses the observed sender and subject. The test fixtures contain synthetic financial data. The parser masks the reference and leaves the effective instant and fee unset. An owner can confirm a one-email transfer or link it to an existing posting. The corresponding ShopeePay incoming email is optional for manual review.
 
-The hosted Gmail privacy page returned HTTP 200 while signed out. Added the public OAuth homepage at `/tentang` and linked it with `/gmail/privacy`. Lint, 46 unit tests, production build and a signed-out local HTTP smoke test passed. The new homepage is pending deployment and Google Branding setup.
+The hosted OAuth homepage and Gmail privacy page returned HTTP 200 while signed out. The owner verified that hosted Gmail sync retrieved two myBCA messages and placed both in review as unsupported formats.
+
+Added review-only extraction for English myBCA outgoing bank transfers and QRIS payments. Synthetic fixtures cover the observed labels without account identifiers or live transaction references. An isolated integration test updated existing review rows after a retry, left balances unchanged before confirmation, and posted the confirmed QRIS expense once on replay. Lint, type checking, 51 unit tests, 36 Supabase integration tests and production build passed. The parser change awaits deployment and retry with the two hosted messages.
 
 ## M4 acceptance
 

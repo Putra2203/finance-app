@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { localSupabase } from "../fixtures/supabase";
-import { bcaTopUpHtml, fixtureAdapters, fixtureMail, fixtureSender, fixtureSubject } from "../fixtures/gmail";
+import { bcaQrisHtml, bcaTopUpHtml, bcaTransferHtml, fixtureAdapters, fixtureMail, fixtureSender, fixtureSubject } from "../fixtures/gmail";
 import { workerRpc } from "../../src/modules/gmail/server";
 import { type Health, type ReviewItem } from "../../src/modules/gmail/contracts";
 import type { GmailEnv } from "../../src/modules/gmail/env";
@@ -239,6 +239,49 @@ test("M3 uses the real leased database and balanced ledger with synthetic Gmail 
     const balance = (summary: typeof before, walletId: string) => BigInt(summary.wallets.find(wallet => wallet.id === walletId)!.balanceIdr);
     assert.equal(balance(after, bca.id), balance(before, bca.id) - 75000n);
     assert.equal(balance(after, pay.id), balance(before, pay.id) + 75000n);
+  });
+
+  await t.test("retry enriches existing unsupported myBCA reviews and confirmed QRIS posts only once", async () => {
+    const before = (await totals()).totals;
+    const ids = ["bca-retry-transfer", "bca-retry-qris"];
+    for (const id of ids) add(id, "BCA", null);
+    await tick(ids, transport, false);
+    const findSource = (id: string) => sql(`select id from public.transaction_sources where user_id='${owner.id}' and message_id='${id}'`);
+    const [transferId, qrisId] = ids.map(findSource);
+    const initial = await queue();
+    for (const id of [transferId, qrisId]) {
+      assert.equal(initial.find(item => item.id === id)?.reason, "unsupported_format");
+      await review(id, { action: "retry" });
+    }
+    for (const [index, html] of [bcaTransferHtml, bcaQrisHtml].entries()) {
+      const mail = mailbox.get(ids[index])!;
+      mail.payload.parts = [{ mimeType: "text/html", body: { data: Buffer.from(html).toString("base64url") } }];
+    }
+
+    await tick([], transport, false);
+    const refreshed = await queue();
+    const transfer = refreshed.find(item => item.id === transferId)!;
+    const qris = refreshed.find(item => item.id === qrisId)!;
+    assert.equal(transfer.reason, "unverified_format");
+    assert.equal(transfer.details.classification, "outgoing_transfer");
+    assert.equal(transfer.details.amountIdr, "21000");
+    assert.equal(qris.reason, "unverified_format");
+    assert.equal(qris.details.classification, "merchant_payment");
+    assert.equal(qris.details.amountIdr, "27500");
+    assert.equal(qris.details.effectiveAt, undefined);
+    assert.deepEqual((await totals()).totals, before);
+
+    const result = await review(qrisId, { action: "confirm", bundle: { transaction: {
+      type: "EXPENSE", walletId: bca.id, amountIdr: qris.details.amountIdr, effectiveAt: at,
+      description: qris.details.counterparty,
+    } } });
+    assert.ok(result.transactionId);
+    await tick(ids, transport, false);
+    const after = (await totals()).totals;
+    assert.equal(BigInt(after.expensesIdr), BigInt(before.expensesIdr) + 27500n);
+    assert.equal(BigInt(after.netWorthIdr), BigInt(before.netWorthIdr) - 27500n);
+    assert.equal(BigInt(after.spendableIdr), BigInt(before.spendableIdr) - 27500n);
+    assert.equal((await queue()).find(item => item.id === transferId)?.reason, "unverified_format");
   });
 
   await t.test("an interrupted cursor write replays durable imports and concurrent manual review is one posting", async () => {

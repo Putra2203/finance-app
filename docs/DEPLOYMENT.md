@@ -50,6 +50,8 @@ In Google Auth Platform → Branding, use `Compound`, the operator's support and
 
 Vercel Hobby native Cron has a daily minimum. Supabase Cron can invoke the bounded 30-second Vercel route every five minutes, subject to project availability and usage limits. One configured job produces about 8,640 ticks in 30 days. Each claimed run inspects at most ten messages. A no-op due check avoids Google requests. Monitor pause status, runtime, database usage and Gmail quota in the actual project before signing off V04.
 
+The myBCA adapter extracts English virtual-account ShopeePay top-ups, outgoing BCA account transfers and QRIS payments for owner review. For an existing item with an unsupported format, select **Coba baca ulang**, then **Sinkronkan sekarang**. The retry refreshes the existing review item. The email's reported time needs owner confirmation.
+
 ### Troubleshooting
 
 - **Redirect error or expired state** Verify the exact URL, canonical browser host and signed-in owner. Restart consent from Activity. Use the registered callback and discard any old redirect.

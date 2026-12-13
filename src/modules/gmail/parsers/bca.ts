@@ -3,7 +3,12 @@ import { transactionTable } from "./bca-html";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const intro = "You just made a transaction through myBCA.";
-const fields = new Set(["Status", "Transaction Date", "Transfer Type", "Company/Product Name", "Pay Amount", "Total Payment", "Reference No."]);
+const fields = new Set([
+  "Status", "Transaction Date", "Transfer Type", "Transaction Type", "Reference No.",
+  "Company/Product Name", "Pay Amount", "Total Payment",
+  "Transfer Amount", "Source Currency", "Transfer Currency", "Beneficiary Name", "Payment to",
+]);
+const rupiahCurrency = "IDR - Indonesian Rupiah";
 
 function reportedTime(value: string) {
   const match = /^(\d{1,2}) ([A-Za-z]{3}) (\d{4}) ((?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d)$/.exec(value);
@@ -40,28 +45,43 @@ function transactionLines(text: string) {
 }
 
 export const bcaAdapter: Adapter = {
-  version: "bca-my-bca-shopeepay-va-v2",
+  version: "bca-my-bca-journal-v3",
   verified: false,
   requiresBody: true,
   acceptsHtml: true,
   authentic: () => false,
   parse(text, _message, html) {
     const values = html ? transactionTable(html, intro, fields) : transactionLines(text);
-    if (!values) return null;
-    if (values.get("Status") !== "Successful" || values.get("Transfer Type") !== "Transfer to BCA Virtual Account"
-      || !/^PT AIRPAY INTERNATIONAL [A-Z ]+ \/ SHOPEEPAY$/.test(values.get("Company/Product Name") ?? "")) return null;
-
+    if (!values || values.get("Status") !== "Successful") return null;
+    const transferType = values.get("Transfer Type");
+    const transactionType = values.get("Transaction Type");
+    if (values.has("Transfer Type") && values.has("Transaction Type")) return null;
     const reportedLocalTime = reportedTime(values.get("Transaction Date") ?? "");
-    const amount = wholeRupiah(values.get("Pay Amount") ?? "");
-    const total = wholeRupiah(values.get("Total Payment") ?? "");
-    const reference = values.get("Reference No.") ?? "";
-    if (!reportedLocalTime || amount === undefined || total === undefined || total < amount
-      || !/^[A-Za-z0-9-]{8,128}$/.test(reference)) return null;
+    const reference = values.get("Reference No.")?.replace(/\s+/g, "") ?? "";
+    if (!reportedLocalTime || !/^[A-Za-z0-9-]{8,128}$/.test(reference)) return null;
+    const observed = {
+      direction: "OUT", currency: "IDR", reportedLocalTime, reference: "…" + reference.slice(-6), confidence: "review",
+    } as const;
 
-    return {
-      classification: "top_up", direction: "OUT", currency: "IDR", amountIdr: String(amount),
-      reportedLocalTime, reportedTotalIdr: String(total), counterparty: "ShopeePay",
-      reference: "…" + reference.slice(-6), confidence: "review",
-    };
+    if (transferType === "Transfer to BCA Virtual Account") {
+      if (!/^PT AIRPAY INTERNATIONAL [A-Z ]+ \/ SHOPEEPAY$/.test(values.get("Company/Product Name") ?? "")) return null;
+      const amount = wholeRupiah(values.get("Pay Amount") ?? "");
+      const total = wholeRupiah(values.get("Total Payment") ?? "");
+      if (amount === undefined || total === undefined || total < amount) return null;
+      return { ...observed, classification: "top_up", amountIdr: String(amount),
+        reportedTotalIdr: String(total), counterparty: "ShopeePay" };
+    }
+    if (transferType === "Transfer to BCA Account") {
+      if (values.get("Source Currency") !== rupiahCurrency || values.get("Transfer Currency") !== rupiahCurrency) return null;
+      const amount = wholeRupiah(values.get("Transfer Amount") ?? "");
+      return amount === undefined ? null : { ...observed, classification: "outgoing_transfer",
+        amountIdr: String(amount), counterparty: values.get("Beneficiary Name") || undefined };
+    }
+    if (transactionType === "QRIS Payment") {
+      const amount = wholeRupiah(values.get("Total Payment") ?? "");
+      return amount === undefined ? null : { ...observed, classification: "merchant_payment",
+        amountIdr: String(amount), counterparty: values.get("Payment to") || undefined };
+    }
+    return null;
   },
 };

@@ -16,7 +16,7 @@ M4-01 and M4-02 are complete locally. The owner database has `20261211060000_goa
 
 M5-01 through M5-03 are implemented. The owner-local database has `20261211070000_notifications.sql`. The worker caches only the generic offline shell and approved public icon. The Notification Center and preference screens use the existing app shell. Event generation and delivery are separated. See [M5 acceptance](PROGRESS.md#m5-acceptance) and the [M5 runbook](DEPLOYMENT.md#m5-installation-and-web-push).
 
-**Next task** Deploy the new public OAuth homepage to the existing HTTPS site and verify it with the public privacy page before saving [Google Branding](DEPLOYMENT.md#m3-gmail-configuration). Hosted Gmail authorization remains subject to V03. Configure VAPID and validate the Supabase scheduler under V04, then test installation, push, navigation, offline recovery, logout and updates on the owner's iPhone under V05. After those gates, run integrated MVP Quality Assurance.
+**Next task** Deploy the myBCA parser update, then ask the owner to retry the two existing hosted review items and verify the extracted fields before confirming or linking a ledger entry. See [Gmail configuration](DEPLOYMENT.md#m3-gmail-configuration). Complete the remaining Gmail release gates, configure VAPID and validate the Supabase scheduler under V04, then test installation, push, navigation, offline recovery, logout and updates on the owner's iPhone under V05. After those gates, run integrated MVP Quality Assurance.
 
 ## For each session
 

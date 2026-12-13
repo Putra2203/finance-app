@@ -84,3 +84,53 @@ export const bcaTopUpHtml = [
   `<div class="table-box"><table>${bcaTopUpRows}</table></div>`,
   "<div>Footer <a href='https://example.invalid/help'>Contact</a></div></tr></table></body></html>",
 ].join("\n");
+
+/** Labels from the transfer and QRIS screenshots. Every identifying value is synthetic. */
+const journal = [
+  "Hello CONTOH PENGGUNA,",
+  "You just made a transaction through myBCA.",
+  "Here are the details of your transaction :",
+  "Status : Successful",
+];
+
+export const bcaTransferText = [...journal,
+  "Transaction Date : 9 Mar 2026 11:22:33",
+  "Transfer Type : Transfer to BCA Account",
+  "Source of Fund : 0000xxxx00",
+  "Source Currency : IDR - Indonesian Rupiah",
+  "Beneficiary Account : 0000000001",
+  "Transfer Currency : IDR - Indonesian Rupiah",
+  "Beneficiary Name : PENERIMA CONTOH",
+  "Save to Beneficiary List : Yes",
+  "Transfer Amount : IDR 21,000.00",
+  "Remarks : CATATAN UJI",
+  "Reference No. : TEST-TRF-123456",
+].join("\n");
+
+export const bcaQrisText = [...journal,
+  "Transaction Date : 9 Mar 2026 14:24:34",
+  "Transaction Type : QRIS Payment",
+  "Payment to : TOKO CONTOH",
+  "Merchant Location : LOKASI UJI",
+  "Acquirer : BANK CONTOH",
+  "Merchant PAN : 0000000000000000001",
+  "Terminal ID : 00000001",
+  "Source of Fund : TAHAPAN - 0000****00",
+  "Customer PAN : 0000000000000000002",
+  "Total Payment : IDR 27,500.00",
+  "RRN : 000000001",
+  "Reference No. : TEST-QRIS-987654",
+].join("\n");
+
+function journalTable(content: string, separateSeparator: boolean) {
+  const rows = content.split("\n").slice(3).map(line => {
+    const [label, value] = line.split(" : ");
+    const cells = separateSeparator ? `<td>:</td><td>${value}</td>` : `<td>: ${value}</td>`;
+    return `<tr><td>${label}</td>${cells}</tr>`;
+  }).join("");
+  return `<!doctype html><p>${journal[1]}</p><table>${rows}</table>`;
+}
+
+// Exercise both separate separator cells and a colon in the value cell.
+export const bcaTransferHtml = journalTable(bcaTransferText, true);
+export const bcaQrisHtml = journalTable(bcaQrisText, false);

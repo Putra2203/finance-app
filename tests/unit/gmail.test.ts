@@ -1,6 +1,9 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bcaTopUpHtml, bcaTopUpRows, bcaTopUpText, fixtureAdapter, fixtureMail, fixtureSender, fixtureSubject } from "../fixtures/gmail";
+import {
+  bcaQrisHtml, bcaQrisText, bcaTopUpHtml, bcaTopUpRows, bcaTopUpText, bcaTransferHtml,
+  bcaTransferText, fixtureAdapter, fixtureMail, fixtureSender, fixtureSubject,
+} from "../fixtures/gmail";
 import { equal, nonce, open, seal } from "../../src/modules/gmail/oauth/crypto";
 import { authorizationUrl, readonlyScope, refresh, requestGoogle, validateScope, verifiedSubject } from "../../src/modules/gmail/oauth/google";
 import { identify, liveAdapters, normalizedSource, plainText } from "../../src/modules/gmail/parsers/providers";
@@ -57,7 +60,7 @@ describe("M3 provider and provenance boundary", () => {
   });
 });
 
-describe("myBCA ShopeePay virtual-account format from the screenshot", () => {
+describe("myBCA journal formats from the screenshots", () => {
   function source(text: string, mimeType = "text/plain") {
     const mail = fixtureMail("bca-screen-review", "BCA", null);
     mail.payload.parts = [{ mimeType, body: { data: Buffer.from(text).toString("base64url") } }];
@@ -82,10 +85,45 @@ describe("myBCA ShopeePay virtual-account format from the screenshot", () => {
       .replace("75,000.00", "<b>75,000.00</b>")
       .replace("IDR <b>", "IDR&nbsp;<b>");
     const candidate = source(body, "text/html");
-    expect(candidate).toMatchObject({ version: "bca-my-bca-shopeepay-va-v2", reason: "unverified_format", details: {
+    expect(candidate).toMatchObject({ version: "bca-my-bca-journal-v3", reason: "unverified_format", details: {
       classification: "top_up", amountIdr: "75000", reportedTotalIdr: "75000", verified: false,
     } });
     expect(JSON.stringify(candidate)).not.toMatch(/example.invalid|TEST-REF|PENGGUNA UJI/);
+  });
+
+  it.each([
+    ["text/plain", bcaTransferText],
+    ["text/html", bcaTransferHtml],
+  ])("reads outgoing BCA transfers for review (%s)", (mime, body) => {
+    const candidate = source(body, mime);
+    expect(candidate).toMatchObject({ reason: "unverified_format", details: {
+      classification: "outgoing_transfer", direction: "OUT", amountIdr: "21000", counterparty: "PENERIMA CONTOH",
+      reportedLocalTime: "2026-03-09T11:22:33", reference: "…123456", transfer: false, verified: false,
+    } });
+    expect(candidate.details).not.toHaveProperty("effectiveAt", expect.anything());
+    expect(JSON.stringify(candidate)).not.toMatch(/TEST-TRF|0000000001|CATATAN UJI/);
+  });
+
+  it.each([
+    ["text/plain", bcaQrisText],
+    ["text/html", bcaQrisHtml.replace("TEST-QRIS-987654", "TEST-QRIS-<br>987654")],
+  ])("reads QRIS expenses for review (%s)", (mime, body) => {
+    const candidate = source(body, mime);
+    expect(candidate).toMatchObject({ reason: "unverified_format", details: {
+      classification: "merchant_payment", direction: "OUT", amountIdr: "27500", counterparty: "TOKO CONTOH",
+      reportedLocalTime: "2026-03-09T14:24:34", reference: "…987654", verified: false,
+    } });
+    expect(candidate.details).not.toHaveProperty("effectiveAt", expect.anything());
+    expect(JSON.stringify(candidate)).not.toMatch(/TEST-QRIS|000000000000000000[12]|LOKASI UJI/);
+  });
+
+  it("rejects conflicting types, non-IDR transfers and ambiguous visible receipt rows", () => {
+    expect(source(bcaTransferText + "\nTransaction Type : QRIS Payment").reason).toBe("unsupported_format");
+    expect(source(bcaTransferText.replace("Transfer Currency : IDR", "Transfer Currency : USD")).reason).toBe("unsupported_format");
+    expect(source(bcaQrisText.replace("Successful", "Failed")).reason).toBe("unsupported_format");
+    expect(source(bcaQrisText.replace("27,500.00", "27,500.25")).reason).toBe("unsupported_format");
+    expect(source(bcaQrisHtml.replace("</table>", "<tr><td>Total Payment</td><td>: IDR 1.00</td></tr></table>"),
+      "text/html").reason).toBe("unsupported_format");
   });
 
   it("ignores active or hidden content and rejects duplicate or attached HTML transaction tables", () => {
