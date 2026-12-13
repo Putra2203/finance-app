@@ -12,7 +12,7 @@ Planning and independent review are complete. The owner approved M0, and M0 pass
 | M2 | Complete | M2-01 and M2-02 verified locally. The M2 migration is installed and the owner's first budget is saved in the local database. |
 | M3 | Waiting for email fixtures | M3-01 through M3-04 are implemented. The owner connected Gmail and verified one real myBCA HTML top-up in the local review queue. The local ledger has one balanced BCA-to-ShopeePay transfer with its Gmail source after owner correction. ShopeePay payment fixtures and hosted acceptance remain open. |
 | M4 | Complete locally | Goal lifecycle, atomic cash claims and contributions, emergency coverage, ledger-backed Wealth, and deterministic projection verified. |
-| M5 | Waiting for configuration | M5-01 through M5-03 implemented. Hosted HTTPS, VAPID, V04 scheduler and V05 iPhone acceptance are open. |
+| M5 | Waiting for configuration | M5-01 through M5-03 implemented. Vercel build configuration passed local validation. Hosted HTTPS, VAPID, V04 scheduler and V05 iPhone acceptance are open. |
 | M6–M8 | Pending | Planning, portfolio, simulator and deterministic assistant checks. Gemini activation is conditional. |
 | M9 | Pending | Security, quota observation, backup and restore rehearsal, production smoke and rollback evidence. |
 

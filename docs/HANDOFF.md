@@ -16,7 +16,7 @@ M4-01 and M4-02 are complete locally. The owner database has `20261211060000_goa
 
 M5-01 through M5-03 are implemented. The owner-local database has `20261211070000_notifications.sql`. The worker caches only the generic offline shell and approved public icon. The Notification Center and preference screens use the existing app shell. Event generation and delivery are separated. See [M5 acceptance](PROGRESS.md#m5-acceptance) and the [M5 runbook](DEPLOYMENT.md#m5-installation-and-web-push).
 
-**Next task** Obtain approval for an owner-only HTTPS deployment. Configure VAPID and validate the Supabase scheduler under V04, then run install, push, deep link, offline/reconnect, logout and update on the owner's iPhone under V05. If hosted Gmail remains disabled, record the owner's fallback approval under V03. After those gates, run integrated MVP Quality Assurance. M6 is outside this handoff.
+**Next task** Obtain approval for an owner-only HTTPS deployment and import the repo using the [Vercel setup](DEPLOYMENT.md#provision-and-release). Configure VAPID and validate the Supabase scheduler under V04, then run install, push, deep link, offline/reconnect, logout and update on the owner's iPhone under V05. If hosted Gmail remains disabled, record the owner's fallback approval under V03. After those gates, run integrated MVP Quality Assurance. M6 is outside this handoff.
 
 ## For each session
 
