@@ -68,6 +68,8 @@ Lint, type checking, production build, 35 unit tests and 29 Supabase integration
 
 Synthetic fixtures based on the supplied myBCA table structure verify extraction of the virtual-account top-up principal, total and reported wall time from plain text and a UTF-8 HTML part in multipart mail. The owner filter uses the observed sender and subject. The test fixtures contain synthetic financial data. The parser masks the reference and leaves the effective instant and fee unset. An owner can confirm a one-email transfer or link it to an existing posting. The corresponding ShopeePay incoming email is optional for manual review.
 
+The hosted Gmail privacy page returned HTTP 200 while signed out. Added the public OAuth homepage at `/tentang` and linked it with `/gmail/privacy`. Lint, 46 unit tests, production build and a signed-out local HTTP smoke test passed. The new homepage is pending deployment and Google Branding setup.
+
 ## M4 acceptance
 
 M1 and M2 were complete at entry. The owner explicitly authorized M4 to proceed with the remaining M3 fixture and hosted checks. M4 consumes the same ledger for manual and imported postings. The unresolved ShopeePay email format and hosted Gmail scheduler do not affect its financial calculations.

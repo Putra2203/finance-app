@@ -12,7 +12,10 @@ export default function GmailPrivacy() {
       <p>Putuskan Gmail dari Aktivitas → Sinkronisasi untuk menghentikan akses dan menghapus kredensial lokal. Anda juga dapat mencabut akses melalui pengaturan akun Google. Transaksi dan sumber yang telah dicatat dipertahankan untuk riwayat buku besar. Hubungi pengelola instalasi untuk meminta penghapusan data impor.</p>
       <p>Penggunaan dan transfer informasi dari API Google mematuhi Google API Services User Data Policy, termasuk persyaratan Limited Use.
         <a className="underline block" href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a></p>
-      <Link href="/activity?tab=sync" className="button" data-variant="outline">Kembali ke sinkronisasi</Link>
+      <div className="ledger-actions">
+        <Link href="/tentang" className="button" data-variant="outline">Tentang Compound</Link>
+        <Link href="/activity?tab=sync" prefetch={false} className="button" data-variant="outline">Buka sinkronisasi</Link>
+      </div>
     </Card>
   </main>;
 }
