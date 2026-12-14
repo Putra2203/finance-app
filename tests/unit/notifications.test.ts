@@ -106,7 +106,7 @@ describe("service worker isolation",()=>{
     const app=simulateWorker();
     const id="368fdebf-ead9-4d55-b17f-9ee517398b8e";
     await app.emit("push",{data:{json:()=>({id,title:"Financial amount",url:"https://example.test"})}});
-    expect(app.showNotification).toHaveBeenCalledWith("Compound",expect.objectContaining({body:"Ada aktivitas baru di Compound.",tag:"compound-"+id}));
+    expect(app.showNotification).toHaveBeenCalledWith("Compound",expect.objectContaining({body:"New activity in Compound.",tag:"compound-"+id}));
     await app.emit("notificationclick",{notification:{close:vi.fn(),data:{id,url:"https://example.test"}}});
     expect(app.navigate).toHaveBeenLastCalledWith("https://compound.test/notifications/open/"+id);
     await app.emit("notificationclick",{notification:{close:vi.fn(),data:{id:"//example.test"}}});

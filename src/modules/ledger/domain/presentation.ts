@@ -1,25 +1,25 @@
-import { formatIdr } from "@/modules/account/settings/format";
+import { formatDate, formatIdr, formatTime24 } from "@/modules/account/settings/format";
 import type { Transaction, TransactionType, WalletType } from "./contracts";
 
 export const transactionLabel: Record<TransactionType, string> = {
-  INCOME: "Pemasukan",
-  EXPENSE: "Pengeluaran",
+  INCOME: "Income",
+  EXPENSE: "Expense",
   TRANSFER: "Transfer",
-  REFUND: "Pengembalian dana",
-  FEE: "Biaya",
-  ADJUSTMENT: "Penyesuaian",
+  REFUND: "Refund",
+  FEE: "Fee",
+  ADJUSTMENT: "Adjustment",
 };
 
 export const walletLabel: Record<WalletType, string> = {
-  BANK: "Rekening bank",
-  E_WALLET: "Dompet elektronik",
-  CASH: "Tunai",
-  SAVINGS: "Tabungan",
-  INVESTMENT: "Investasi",
-  LIABILITY: "Utang",
+  BANK: "Bank account",
+  E_WALLET: "E-wallet",
+  CASH: "Cash",
+  SAVINGS: "Savings",
+  INVESTMENT: "Investment",
+  LIABILITY: "Liability",
 };
 
-export function money(value: string, locale: string, signed = false) {
+export function money(value: string, locale?: string, signed = false) {
   const amount = BigInt(value);
   const sign = amount < 0n ? "−" : signed && amount > 0n ? "+" : "";
   return sign + formatIdr((amount < 0n ? -amount : amount).toString(), locale);
@@ -33,10 +33,11 @@ export function transactionAmount(transaction: Transaction, walletId?: string, l
   return (liability && transaction.type !== "ADJUSTMENT" ? -signedAmount : signedAmount).toString();
 }
 
-export function dateLabel(date: string, timeZone: string, locale: string, withTime = true) {
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium", ...(withTime ? { timeStyle: "short" } : {}), timeZone,
-  }).format(new Date(date));
+export function dateLabel(date: string, timeZone: string, _locale?: string, withTime = true) {
+  void _locale;
+  const formattedDate = formatDate(date, timeZone);
+  if (!withTime) return formattedDate;
+  return `${formattedDate} · ${formatTime24(date, timeZone)}`;
 }
 
 export function localInput(date: Date, timeZone: string) {

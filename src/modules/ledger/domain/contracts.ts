@@ -11,44 +11,44 @@ export const categoryKind = z.enum(categoryKinds);
 export const uuid = z.uuid();
 
 const maxPosting = 9_223_372_036_854_775_807n;
-export const signedIdr = z.string().regex(/^(0|-?[1-9][0-9]{0,18})$/, "Masukkan rupiah bulat.")
+export const signedIdr = z.string().regex(/^(0|-?[1-9][0-9]{0,18})$/, "Enter a whole IDR amount.")
   .refine((value) => value.replace("-", "").length < 19
     || (/^-?[0-9]+$/.test(value) && BigInt(value) >= -maxPosting && BigInt(value) <= maxPosting),
-  "Nominal melebihi batas pencatatan.");
-const nonzero = signedIdr.refine((value) => value !== "0", "Nominal harus berbeda dari nol.");
-const positive = nonzero.refine((value) => !value.startsWith("-"), "Masukkan nominal positif.");
+  "Amount exceeds ledger limit.");
+const nonzero = signedIdr.refine((value) => value !== "0", "Amount cannot be zero.");
+const positive = nonzero.refine((value) => !value.startsWith("-"), "Enter a positive amount.");
 const totalAmount = z.string().regex(/^(0|-?[1-9][0-9]*)$/);
 const instant = z.iso.datetime({ offset: true });
-const commandInstant = instant.refine((value) => !/\.\d{7,}/.test(value), "Waktu tidak valid.")
+const commandInstant = instant.refine((value) => !/\.\d{7,}/.test(value), "Invalid timestamp.")
   .transform((value) => {
     const fraction = /\.(\d+)/.exec(value)?.[1] ?? "";
     const micros = fraction.padEnd(6, "0");
     return new Date(value).toISOString().slice(0, 19) + "." + micros + "Z";
   });
-const name = z.string().trim().min(1, "Masukkan nama.").max(60);
+const name = z.string().trim().min(1, "Enter a name.").max(60);
 const description = z.string().trim().max(100).optional();
 const note = z.string().trim().max(500).optional();
 
 const opening = z.strictObject({ amountIdr: signedIdr, observedAt: commandInstant });
 export const walletCreate = z.strictObject({
   name, type: walletType, protected: z.boolean().optional(), opening: opening.optional(),
-}).refine((value) => !value.protected || isCashWallet(value.type), { path: ["protected"], message: "Pilih jenis dompet kas." });
+}).refine((value) => !value.protected || isCashWallet(value.type), { path: ["protected"], message: "Choose a cash wallet type." });
 
 export const walletUpdate = z.union([
   z.strictObject({ name: name.optional(), protected: z.boolean().optional() })
-    .refine((value) => Object.keys(value).length > 0, "Masukkan perubahan."),
+    .refine((value) => Object.keys(value).length > 0, "Enter at least one change."),
   z.strictObject({ archive: z.literal(true) }),
 ]);
 
 export const openingsDraft = z.strictObject({
   openingWallets: z.array(walletCreate.refine((value) => value.opening !== undefined, {
-    path: ["opening"], message: "Masukkan nominal dan waktu pengamatan.",
+    path: ["opening"], message: "Enter the balance and observation time.",
   })).min(1).max(3),
 });
 
 export const categoryCreate = z.strictObject({ name, kind: categoryKind });
 export const categoryUpdate = z.strictObject({ name: name.optional(), archive: z.literal(true).optional() })
-  .refine((value) => Object.keys(value).length > 0, "Masukkan perubahan.");
+  .refine((value) => Object.keys(value).length > 0, "Enter at least one change.");
 
 export const transactionDraft = z.strictObject({
   type: transactionType,
@@ -61,22 +61,22 @@ export const transactionDraft = z.strictObject({
   note,
 }).superRefine((value, ctx) => {
   if (value.type !== "ADJUSTMENT" && value.amountIdr.startsWith("-")) {
-    ctx.addIssue({ code: "custom", path: ["amountIdr"], message: "Masukkan nominal positif." });
+    ctx.addIssue({ code: "custom", path: ["amountIdr"], message: "Enter a positive amount." });
   }
   if (value.type === "TRANSFER" && (!value.toWalletId || value.toWalletId === value.walletId)) {
-    ctx.addIssue({ code: "custom", path: ["toWalletId"], message: "Pilih dompet tujuan yang berbeda." });
+    ctx.addIssue({ code: "custom", path: ["toWalletId"], message: "Choose a different destination wallet." });
   }
   if ((value.type !== "TRANSFER" && value.toWalletId) || (["TRANSFER", "ADJUSTMENT"].includes(value.type) && value.categoryId)) {
-    ctx.addIssue({ code: "custom", path: ["type"], message: "Periksa jenis dan rincian transaksi." });
+    ctx.addIssue({ code: "custom", path: ["type"], message: "Check the entry type and details." });
   }
 });
 
 const fee = z.strictObject({ amountIdr: positive, categoryId: uuid.optional(), note });
 export const transactionCreate = z.strictObject({ transaction: transactionDraft, fee: fee.optional() })
-  .refine((value) => !value.fee || value.transaction.type === "TRANSFER", "Biaya tambahan hanya untuk transfer.");
+  .refine((value) => !value.fee || value.transaction.type === "TRANSFER", "Transfer fee is only valid for transfers.");
 export const transactionCorrection = z.strictObject({
   transaction: transactionDraft, fee: fee.optional(), feeDisposition: z.enum(["retain", "reverse", "replace"]).optional(),
-}).refine((value) => !value.fee || value.transaction.type === "TRANSFER", "Biaya tambahan hanya untuk transfer.");
+}).refine((value) => !value.fee || value.transaction.type === "TRANSFER", "Transfer fee is only valid for transfers.");
 export const transactionReversal = z.strictObject({ feeDisposition: z.enum(["retain", "reverse"]).optional() });
 
 export const reconciliationCommand = z.union([
@@ -93,7 +93,7 @@ export const filtersSchema = z.object({
   search: z.string().trim().max(120).optional(),
   sort: z.enum(["new", "old"]).optional(),
   cursor: z.string().max(220).optional(),
-}).refine((value) => !value.from || !value.to || value.from <= value.to, "Rentang tanggal tidak valid.");
+}).refine((value) => !value.from || !value.to || value.from <= value.to, "Invalid date range.");
 
 export const cursorSchema = z.tuple([instant, uuid]);
 

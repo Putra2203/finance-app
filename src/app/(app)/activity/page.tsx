@@ -8,7 +8,7 @@ import { listTransactions, readLedger, LedgerError } from "@/modules/ledger/doma
 import { localInput } from "@/modules/ledger/domain/presentation";
 import { requireAccount } from "@/modules/account/auth/session";
 
-export const metadata = { title: "Aktivitas" };
+export const metadata = { title: "Activity" };
 
 export default async function Activity({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { client, account } = await requireAccount();
@@ -40,7 +40,7 @@ export default async function Activity({ searchParams }: { searchParams: Promise
   ]);
   return (
     <>
-      {!parsed.success && <p className="form-note form-error mb-3" role="alert">Filter tidak valid. Menampilkan riwayat tanpa filter.</p>}
+      {!parsed.success && <p className="form-note form-error mb-3" role="alert">Invalid filter parameters. Showing unfiltered history.</p>}
       <ActivityPane key={JSON.stringify([tab, filters, entry])} initialEntry={entry} tab={tab} list={list} categories={categories}
         transactions={page.items} nextCursor={page.nextCursor} filters={filters}
         locale={locale} timeZone={timezone} today={localInput(new Date(), timezone).slice(0, 10)} />

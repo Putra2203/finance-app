@@ -5,7 +5,7 @@ import {LedgerError} from "@/modules/ledger/domain/views";
 import {readWealth} from "@/modules/goals/server";
 import {WealthPane} from "@/modules/goals/wealth";
 
-export const metadata={title:"Rincian tujuan"};
+export const metadata = { title: "Goal detail" };
 
 export default async function GoalPage({params}:PageProps<"/wealth/goals/[id]">) {
   const {account,client}=await requireAccount();

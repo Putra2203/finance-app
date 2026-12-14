@@ -3,7 +3,7 @@ import { ownerNotice } from "@/modules/notifications/server/data";
 import { NotificationCenter,NotificationSettings } from "@/modules/notifications/client/center";
 import type { Notice,Preferences } from "@/modules/notifications/contracts";
 
-export const metadata = {title:"Notifikasi"};
+export const metadata = { title: "Notifications" };
 export default async function Notifications({searchParams}:{searchParams:Promise<{view?:string}>}) {
   const {client}=await requireAccount();
   const preferences=await ownerNotice<Preferences>(client,"preferences");

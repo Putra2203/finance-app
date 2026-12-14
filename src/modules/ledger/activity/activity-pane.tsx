@@ -1,27 +1,42 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import {
-  ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, Check, ChevronRight, ClipboardCheck, CreditCard,
-  FolderOpen, Landmark, List, Pencil, Plus, ReceiptText, RotateCcw, Search, ShieldCheck, SlidersHorizontal,
-  TrendingUp, Wallet as WalletIcon,
+  ArrowLeftRight,
+  Check,
+  ClipboardCheck,
+  FolderOpen,
+  Pencil,
+  Plus,
+  Search,
+  SlidersHorizontal,
 } from "lucide-react";
-import { Button, Card, EmptyState, Field } from "@/components/ui/primitives";
-import { transactionTypes, type Category, type Filters, type Reconciliation,
-  type Transaction, type TransactionType, type Wallet, type WalletList } from "../domain/contracts";
-import { dateLabel, money, transactionAmount, transactionLabel, walletLabel } from "../domain/presentation";
+import { Field } from "@/components/ui/primitives";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { ActionButton, Surface } from "@/components/ui/wallet-primitives";
+import { AnimatedMoney } from "@/lib/motion/animated-money";
+import { usePrivacy, useWalletDesk } from "@/components/shell/experience-context";
+import {
+  transactionTypes,
+  type Category,
+  type Filters,
+  type Reconciliation,
+  type Transaction,
+  type TransactionType,
+  type Wallet,
+  type WalletList,
+} from "../domain/contracts";
+import { dateLabel, money, transactionAmount, transactionLabel } from "../domain/presentation";
 import { OpeningWalletsForm, ReconcileForm, WalletForm } from "../wallets/wallet-forms";
+import { WalletCard } from "../wallets/wallet-card";
+import { WalletStack } from "../wallets/wallet-stack";
+import { walletRoleLabel } from "../wallets/wallet-variant";
 import { CategoryForm } from "./category-form";
-import { Feedback, FormFooter, Sheet, fieldText, useLedgerAction } from "./interaction";
+import { Feedback, FormFooter, fieldText, useLedgerAction } from "./interaction";
+import { ReceiptStrip, transactionSourceText, transactionTitle } from "./receipt-strip";
 import { TransactionForm } from "./transaction-form";
-import { providerName } from "@/modules/gmail/contracts";
-
-const walletIcon = { BANK: Landmark, E_WALLET: CreditCard, CASH: Banknote, SAVINGS: ShieldCheck, INVESTMENT: TrendingUp, LIABILITY: ReceiptText };
-const transactionIcon = {
-  INCOME: ArrowDownLeft, EXPENSE: ArrowUpRight, TRANSFER: ArrowLeftRight,
-  REFUND: RotateCcw, FEE: ReceiptText, ADJUSTMENT: SlidersHorizontal,
-};
 
 type Modal =
   | { view: "wallet" | "openings" | "categories" | "archive" | "reconcile" }
@@ -35,184 +50,427 @@ export function activityHref(filters: Filters) {
   return query ? `/activity?${query}` : "/activity";
 }
 
-function FilterBar({ filters, wallets, categories, today }: {
-  filters: Filters; wallets: Wallet[]; categories: Category[]; today: string;
+export function ActivityTabs({ tab }: { tab: "transactions" | "wallets" | "sync" }) {
+  return (
+    <nav className="b-seg" aria-label="Activity sections">
+      <Link
+        href="/activity"
+        className="b-seg-btn"
+        aria-pressed={tab === "transactions"}
+        aria-current={tab === "transactions" ? "page" : undefined}
+      >
+        Transactions
+      </Link>
+      <Link
+        href="/activity?tab=wallets"
+        className="b-seg-btn"
+        aria-pressed={tab === "wallets"}
+        aria-current={tab === "wallets" ? "page" : undefined}
+      >
+        Wallets
+      </Link>
+      <Link
+        href="/activity?tab=sync"
+        className="b-seg-btn"
+        aria-pressed={tab === "sync"}
+        aria-current={tab === "sync" ? "page" : undefined}
+      >
+        Gmail Sync
+      </Link>
+    </nav>
+  );
+}
+
+function FilterBar({
+  filters,
+  wallets,
+  categories,
+  today,
+}: {
+  filters: Filters;
+  wallets: Wallet[];
+  categories: Category[];
+  today: string;
 }) {
   const [advanced, showAdvanced] = useState(false);
-  const yesterday = new Date(`${today}T00:00:00Z`);
+  const yesterday = new Date(`${today || "2026-12-14"}T00:00:00Z`);
   yesterday.setUTCDate(yesterday.getUTCDate() - 6);
   const ranges = [
-    { label: "Semua tanggal" },
-    { label: "Hari ini", from: today, to: today },
-    { label: "7 hari terakhir", from: yesterday.toISOString().slice(0, 10), to: today },
+    { label: "All dates" },
+    ...(today ? [{ label: "Today", from: today, to: today }] : []),
+    ...(today ? [{ label: "Last 7 days", from: yesterday.toISOString().slice(0, 10), to: today }] : []),
   ];
+
+  const typeFilters: readonly { value?: TransactionType; label: string }[] = [
+    { label: "All" },
+    { value: "INCOME", label: "Income" },
+    { value: "EXPENSE", label: "Expense" },
+    { value: "TRANSFER", label: "Transfer" },
+  ];
+
   return (
-    <div className="view">
-      <form action="/activity" className="view">
-        <div className="ledger-toolbar">
-          <label className="ledger-search"><Search size={18} aria-hidden /><input name="search" type="search"
-            aria-label="Cari transaksi" placeholder="Cari transaksi" maxLength={120} defaultValue={filters.search} /></label>
-          <Button variant="outline" className="ledger-filter" aria-label="Filter transaksi" aria-expanded={advanced}
-            onClick={() => showAdvanced(!advanced)}><SlidersHorizontal size={20} /></Button>
-          <Button type="submit" variant="secondary">Cari</Button>
+    <div className="grid gap-3">
+      <form action="/activity" className="grid gap-3">
+        <div className="flex items-center gap-2">
+          <label className="ledger-search">
+            <Search size={17} aria-hidden="true" />
+            <input
+              name="search"
+              type="search"
+              aria-label="Search transactions"
+              placeholder="Search merchant, note, or description"
+              maxLength={120}
+              defaultValue={filters.search}
+            />
+          </label>
+          <button
+            type="button"
+            className="b-rnd"
+            aria-label="More filters"
+            aria-expanded={advanced}
+            onClick={() => showAdvanced(!advanced)}
+          >
+            <SlidersHorizontal size={18} aria-hidden="true" />
+          </button>
+          <ActionButton type="submit" variant="secondary">
+            Search
+          </ActionButton>
         </div>
-        <div className={advanced ? "card ledger-filter-grid" : "hidden"}>
-          <Field id="filter-from" label="Dari tanggal"><input className="field-control" type="date" id="filter-from" name="from" defaultValue={filters.from} /></Field>
-          <Field id="filter-to" label="Sampai tanggal"><input className="field-control" type="date" id="filter-to" name="to" defaultValue={filters.to} /></Field>
-          <Field id="filter-wallet" label="Dompet"><select className="field-control" id="filter-wallet" name="walletId" defaultValue={filters.walletId ?? ""}>
-            <option value="">Semua dompet</option>{wallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
-          </select></Field>
-          <Field id="filter-category" label="Kategori"><select className="field-control" id="filter-category" name="categoryId" defaultValue={filters.categoryId ?? ""}>
-            <option value="">Semua kategori</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-          </select></Field>
-          <Field id="filter-type" label="Jenis transaksi"><select className="field-control" id="filter-type" name="type" defaultValue={filters.type ?? ""}>
-            <option value="">Semua jenis</option>{transactionTypes.map((type) => <option key={type} value={type}>{transactionLabel[type]}</option>)}
-          </select></Field>
-          <Field id="filter-sort" label="Urutan"><select className="field-control" id="filter-sort" name="sort" defaultValue={filters.sort ?? "new"}>
-            <option value="new">Terbaru</option><option value="old">Terlama</option>
-          </select></Field>
-          <Button type="submit">Terapkan filter</Button>
-          <Link href="/activity" className="button" data-variant="outline">Hapus filter</Link>
+
+        <div className={advanced ? "b-card-s grid grid-cols-1 gap-3 sm:grid-cols-2" : "hidden"}>
+          <Field id="filter-from" label="From date">
+            <input className="b-input" type="date" id="filter-from" name="from" defaultValue={filters.from} />
+          </Field>
+          <Field id="filter-to" label="To date">
+            <input className="b-input" type="date" id="filter-to" name="to" defaultValue={filters.to} />
+          </Field>
+          <Field id="filter-wallet" label="Wallet">
+            <select className="b-input" id="filter-wallet" name="walletId" defaultValue={filters.walletId ?? ""}>
+              <option value="">All wallets</option>
+              {wallets.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="filter-category" label="Category">
+            <select className="b-input" id="filter-category" name="categoryId" defaultValue={filters.categoryId ?? ""}>
+              <option value="">All categories</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="filter-type" label="Type">
+            <select className="b-input" id="filter-type" name="type" defaultValue={filters.type ?? ""}>
+              <option value="">All types</option>
+              {transactionTypes.map((t) => (
+                <option key={t} value={t}>
+                  {transactionLabel[t]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="filter-sort" label="Sort order">
+            <select className="b-input" id="filter-sort" name="sort" defaultValue={filters.sort ?? "new"}>
+              <option value="new">Newest first</option>
+              <option value="old">Oldest first</option>
+            </select>
+          </Field>
+          <ActionButton type="submit" variant="primary">
+            Apply filters
+          </ActionButton>
+          <Link href="/activity" className="b-btn" data-variant="ghost">
+            Clear filters
+          </Link>
         </div>
       </form>
-      <div className="ledger-chips" aria-label="Rentang transaksi">
-        {ranges.map(({ label, from, to }) => <Link className="ledger-chip" key={label}
-          aria-current={filters.from === from && filters.to === to ? "true" : undefined}
-          href={activityHref({ ...filters, from, to, cursor: undefined })}>{label}</Link>)}
-        {filters.walletId && <Link className="ledger-chip" href={activityHref({ ...filters, walletId: undefined, cursor: undefined })}>
-          {wallets.find((wallet) => wallet.id === filters.walletId)?.name ?? "Dompet"} ×
-        </Link>}
-        {filters.categoryId && <Link className="ledger-chip" href={activityHref({ ...filters, categoryId: undefined, cursor: undefined })}>
-          {categories.find((category) => category.id === filters.categoryId)?.name ?? "Kategori"} ×
-        </Link>}
-        {filters.type && <Link className="ledger-chip" href={activityHref({ ...filters, type: undefined, cursor: undefined })}>
-          {transactionLabel[filters.type]} ×
-        </Link>}
+
+      <div className="ledger-chips" aria-label="Quick transaction filters">
+        {typeFilters.map(({ value, label }) => {
+          const active = (filters.type ?? undefined) === value;
+          return (
+            <Link
+              key={label}
+              href={activityHref({ ...filters, type: value, cursor: undefined })}
+              className="ledger-chip"
+              aria-current={active ? "true" : undefined}
+            >
+              {label}
+            </Link>
+          );
+        })}
+        {ranges.map(({ label, from, to }) => (
+          <Link
+            key={label}
+            href={activityHref({ ...filters, from, to, cursor: undefined })}
+            className="ledger-chip"
+            aria-current={filters.from === from && filters.to === to ? "true" : undefined}
+          >
+            {label}
+          </Link>
+        ))}
+        {filters.walletId && (
+          <Link
+            className="ledger-chip"
+            href={activityHref({ ...filters, walletId: undefined, cursor: undefined })}
+          >
+            {wallets.find((w) => w.id === filters.walletId)?.name ?? "Wallet"} ×
+          </Link>
+        )}
+        {filters.categoryId && (
+          <Link
+            className="ledger-chip"
+            href={activityHref({ ...filters, categoryId: undefined, cursor: undefined })}
+          >
+            {categories.find((c) => c.id === filters.categoryId)?.name ?? "Category"} ×
+          </Link>
+        )}
       </div>
     </div>
   );
 }
 
-function transactionSource(item: Transaction) {
-  return [item.origin === "MANUAL" ? "Manual" : "Gmail", ...(item.providers.length && item.origin === "MANUAL" ? ["Gmail"] : []),
-    ...item.providers.map(provider => providerName[provider])].join(" · ");
-}
-
-export function ActivityTabs({ tab }: { tab: "transactions" | "wallets" | "sync" }) {
-  return <nav className="ledger-tabs" aria-label="Bagian aktivitas">
-    <Link href="/activity" aria-current={tab === "transactions" ? "page" : undefined}>Transaksi</Link>
-    <Link href="/activity?tab=wallets" aria-current={tab === "wallets" ? "page" : undefined}>Dompet</Link>
-    <Link href="/activity?tab=sync" aria-current={tab === "sync" ? "page" : undefined}>Sinkronisasi</Link>
-  </nav>;
-}
-
-function historyTitle(item: Transaction) {
-  return item.description || (item.purpose === "OPENING" ? "Saldo awal" : transactionLabel[item.type]);
-}
-
-function History({ transactions, timeZone, locale, walletId, liability, open }: {
-  transactions: Transaction[]; timeZone: string; locale: string; walletId?: string; liability?: boolean; open: (transaction: Transaction) => void;
+function TransactionDetailBody({
+  transaction,
+  timeZone,
+  masked,
+  onEdit,
+  onReverse,
+}: {
+  transaction: Transaction;
+  timeZone: string;
+  masked: boolean;
+  onEdit: () => void;
+  onReverse: () => void;
 }) {
-  if (transactions.length === 0) return <EmptyState icon={List} title="Belum ada transaksi" description="Transaksi yang cocok akan tampil di sini." />;
-  return <Card className="ledger-history">
-    {transactions.map((item, index) => {
-      const date = dateLabel(item.effectiveAt, timeZone, locale, false);
-      const previous = transactions[index - 1];
-      const showDate = !previous || dateLabel(previous.effectiveAt, timeZone, locale, false) !== date;
-      const Icon = transactionIcon[item.type];
-      const value = transactionAmount(item, walletId, liability);
-      const tone = item.type === "TRANSFER" ? "neutral" : BigInt(value) < 0n ? "negative" : "positive";
-      const route = item.toWalletName ? `${item.walletName} → ${item.toWalletName}` : item.walletName;
-      return <div key={item.id}>
-        {showDate && <p className="ledger-day">{date}</p>}
-        <button type="button" className="row ledger-record" onClick={() => open(item)}>
-          <span className="icon-well" data-tone={tone}><Icon size={18} aria-hidden /></span>
-          <span className="row-copy"><b>{historyTitle(item)}</b>
-            <small>{[item.categoryName, route].filter(Boolean).join(" · ")}</small></span>
-          <span className="ledger-row-amount"><strong data-tone={tone}>{money(value, locale, item.type !== "TRANSFER" || !!walletId)}</strong>
-            <small className="label">{item.reversesId ? "Pembalikan" : item.reversedById ? "Dibatalkan" : transactionSource(item)}</small></span>
-        </button>
-      </div>;
-    })}
-  </Card>;
-}
+  const signedVal = transactionAmount(transaction);
+  const isPositive = transaction.type !== "TRANSFER" && BigInt(signedVal) > 0n;
 
-function TransactionDetail({ transaction, locale, timeZone, onEdit, onReverse }: {
-  transaction: Transaction; locale: string; timeZone: string; onEdit: () => void; onReverse: () => void;
-}) {
-  const Icon = transactionIcon[transaction.type];
-  return <>
-    <div className="ledger-sheet-body form-stack">
-      <div className="ledger-detail-intro"><span className="icon-well"><Icon size={23} /></span>
-        <h3>{historyTitle(transaction)}</h3>
-        <p className="amount">{money(transactionAmount(transaction), locale, transaction.type !== "TRANSFER")}</p>
-        <small className="ledger-chip">{transactionSource(transaction)}</small>
+  return (
+    <div className="grid gap-4">
+      <div className="py-1 text-center">
+        <p className={`num text-[34px] font-semibold leading-tight ${isPositive ? "pos" : "text-[var(--ink)]"}`}>
+          {masked ? "Rp••••••" : money(signedVal, "en-GB", transaction.type !== "TRANSFER")}
+        </p>
+        <p className="serif mt-1 text-[26px] leading-tight text-[var(--ink)]">
+          {transactionTitle(transaction)}
+        </p>
       </div>
-      <dl className="ledger-values">
-        <div><dt>Jenis</dt><dd>{transactionLabel[transaction.type]}</dd></div>
-        <div><dt>Dompet</dt><dd>{transaction.walletName}</dd></div>
-        {transaction.toWalletName && <div><dt>Tujuan</dt><dd>{transaction.toWalletName}</dd></div>}
-        {transaction.categoryName && <div><dt>Kategori</dt><dd>{transaction.categoryName}</dd></div>}
-        <div><dt>Waktu transaksi</dt><dd>{dateLabel(transaction.effectiveAt, timeZone, locale)}</dd></div>
-        <div><dt>Dicatat</dt><dd>{dateLabel(transaction.recordedAt, timeZone, locale)}</dd></div>
-        {transaction.activeFeeAmountIdr && <div><dt>Biaya terkait</dt><dd>{money(transaction.activeFeeAmountIdr, locale)}</dd></div>}
-        {transaction.note && <div><dt>Catatan</dt><dd>{transaction.note}</dd></div>}
+
+      <dl className="grid text-[14.5px]">
+        <div className="flex justify-between gap-4 border-t border-[var(--line)] py-3">
+          <dt className="text-[var(--mute)]">Type</dt>
+          <dd className="text-right font-medium">{transactionLabel[transaction.type]}</dd>
+        </div>
+        <div className="flex justify-between gap-4 border-t border-[var(--line)] py-3">
+          <dt className="text-[var(--mute)]">Wallet</dt>
+          <dd className="text-right font-medium">{transaction.walletName}</dd>
+        </div>
+        {transaction.toWalletName && (
+          <div className="flex justify-between gap-4 border-t border-[var(--line)] py-3">
+            <dt className="text-[var(--mute)]">Destination</dt>
+            <dd className="text-right font-medium">{transaction.toWalletName}</dd>
+          </div>
+        )}
+        {transaction.categoryName && (
+          <div className="flex justify-between gap-4 border-t border-[var(--line)] py-3">
+            <dt className="text-[var(--mute)]">Category</dt>
+            <dd className="text-right font-medium">{transaction.categoryName}</dd>
+          </div>
+        )}
+        <div className="flex justify-between gap-4 border-t border-[var(--line)] py-3">
+          <dt className="text-[var(--mute)]">Source</dt>
+          <dd className="text-right font-medium">{transactionSourceText(transaction)}</dd>
+        </div>
+        <div className="flex justify-between gap-4 border-t border-[var(--line)] py-3">
+          <dt className="text-[var(--mute)]">When</dt>
+          <dd className="text-right font-medium">{dateLabel(transaction.effectiveAt, timeZone)} WIB</dd>
+        </div>
+        <div className="flex justify-between gap-4 border-t border-[var(--line)] py-3">
+          <dt className="text-[var(--mute)]">Recorded</dt>
+          <dd className="text-right font-medium">{dateLabel(transaction.recordedAt, timeZone)} WIB</dd>
+        </div>
+        {transaction.activeFeeAmountIdr && (
+          <div className="flex justify-between gap-4 border-t border-[var(--line)] py-3">
+            <dt className="text-[var(--mute)]">Linked fee</dt>
+            <dd className="num text-right font-medium">
+              {masked ? "Rp••••" : money(transaction.activeFeeAmountIdr, "en-GB")}
+            </dd>
+          </div>
+        )}
+        {transaction.note && (
+          <div className="flex justify-between gap-4 border-t border-[var(--line)] py-3">
+            <dt className="text-[var(--mute)]">Note</dt>
+            <dd className="text-right font-medium">{transaction.note}</dd>
+          </div>
+        )}
       </dl>
-      {transaction.reversesId && <p className="form-note">Pencatatan pembalikan.</p>}
-      {transaction.reversedById && <p className="form-note">{transaction.replacementId ? "Pencatatan lama sudah dikoreksi." : "Pencatatan ini sudah dibalik."}</p>}
-      {transaction.replacesId && <p className="form-note">Pencatatan pengganti setelah koreksi.</p>}
-      {transaction.purpose === "OPENING" && <p className="form-note">Koreksi saldo awal melalui penyesuaian saldo dompet.</p>}
-      {transaction.feeForId && !transaction.canChange && <p className="form-note">Biaya ini dicatat terpisah. Kelola biaya dari transfer induk selama transfer masih aktif.</p>}
+
+      {transaction.reversesId && <p className="form-note">Reversal entry preserving ledger history.</p>}
+      {transaction.reversedById && (
+        <p className="form-note">
+          {transaction.replacementId
+            ? "Original entry was replaced by a correction."
+            : "This transaction has been reversed."}
+        </p>
+      )}
+      {transaction.replacesId && <p className="form-note">Replacement entry after correction.</p>}
+      {transaction.purpose === "OPENING" && (
+        <p className="form-note">Adjust opening balances through wallet balance adjustment.</p>
+      )}
+      {transaction.feeForId && !transaction.canChange && (
+        <p className="form-note">
+          This fee was posted separately. Manage it from the parent transfer while the transfer is active.
+        </p>
+      )}
+
+      {transaction.canChange && (
+        <div className="flex gap-2.5 pt-2">
+          <ActionButton variant="secondary" className="flex-1" onClick={onEdit}>
+            <Pencil size={15} aria-hidden="true" />
+            Edit entry
+          </ActionButton>
+          <ActionButton variant="danger" className="flex-1" onClick={onReverse}>
+            Reverse
+          </ActionButton>
+        </div>
+      )}
     </div>
-    {transaction.canChange && <footer className="sheet-footer">
-      <Button variant="outline" onClick={onEdit}><Pencil size={16} />Edit transaksi</Button>
-      <Button variant="danger" onClick={onReverse}>Balikkan</Button>
-    </footer>}
-  </>;
+  );
 }
 
-function WalletOverview({ list, locale, create, transfer, openings }: {
-  list: WalletList; locale: string; create: () => void; transfer: () => void; openings: () => void;
+function WalletOverview({
+  list,
+  masked,
+  create,
+  transfer,
+  openings,
+}: {
+  list: WalletList;
+  masked: boolean;
+  create: () => void;
+  transfer: () => void;
+  openings: () => void;
 }) {
-  return <div className="view">
-    <section className="hero">
-      <p className="label">Aset di dompet</p><p className="amount my-2">{money(list.totals.assetsIdr, locale)}</p>
-      <p className="subtle">Kekayaan bersih {money(list.totals.netWorthIdr, locale)}</p>
-      <div className="tile-grid">
-        <div className="tile"><small>Dana belanja</small><strong>{money(list.totals.spendableIdr, locale)}</strong></div>
-        <div className="tile"><small>Tabungan terlindungi</small><strong>{money(list.totals.protectedIdr, locale)}</strong></div>
+  const router = useRouter();
+  const { activeWalletId, setActiveWalletId } = useWalletDesk();
+  const activeCount = list.wallets.filter((w) => !w.archivedAt && w.type !== "LIABILITY").length;
+
+  return (
+    <div className="grid gap-4">
+      <Surface className="grid gap-3">
+        <div>
+          <p className="eyebrow">Total wallet assets</p>
+          <p className="serif mt-1 text-[42px] leading-none text-[var(--ink)]">
+            <AnimatedMoney valueIdr={list.totals.assetsIdr} masked={masked} />
+          </p>
+          <p className="sub mt-1">
+            Net worth <AnimatedMoney valueIdr={list.totals.netWorthIdr} masked={masked} />
+          </p>
+        </div>
+        <dl className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-2xl bg-[rgba(255,240,220,0.05)] p-3 shadow-[inset_0_0_0_1px_var(--line)]">
+            <dt className="text-[11px] uppercase tracking-[0.08em] text-[var(--mute)]">Spendable</dt>
+            <dd className="mt-1 text-base font-semibold">
+              <AnimatedMoney valueIdr={list.totals.spendableIdr} masked={masked} />
+            </dd>
+          </div>
+          <div className="rounded-2xl bg-[rgba(255,240,220,0.05)] p-3 shadow-[inset_0_0_0_1px_var(--line)]">
+            <dt className="text-[11px] uppercase tracking-[0.08em] text-[var(--mute)]">Protected savings</dt>
+            <dd className="mt-1 text-base font-semibold">
+              <AnimatedMoney valueIdr={list.totals.protectedIdr} masked={masked} />
+            </dd>
+          </div>
+        </dl>
+      </Surface>
+
+      {/* Interactive physical felt-pocket card stack (visible on mobile; desktop also has persistent desk pane) */}
+      <div className="md:hidden">
+        <WalletStack
+          wallets={list.wallets}
+          activeWalletId={activeWalletId}
+          masked={masked}
+          onSelectWallet={(id) => setActiveWalletId(id)}
+          onOpenWallet={(w) => {
+            setActiveWalletId(w.id);
+            router.push(`/activity/wallets/${w.id}`);
+          }}
+        />
       </div>
-    </section>
-    <div className="ledger-actions">
-      <Button onClick={create}><Plus size={18} />Tambah dompet</Button>
-      <Button variant="secondary" onClick={transfer} disabled={list.wallets.filter((item) => !item.archivedAt && item.type !== "LIABILITY").length < 2}>
-        <ArrowLeftRight size={18} />Transfer
-      </Button>
-      {!list.openingConfirmedAt && <Button variant="outline" onClick={openings}>Atur saldo awal</Button>}
+
+      <div className="flex flex-wrap gap-2">
+        <ActionButton variant="primary" onClick={create}>
+          <Plus size={17} aria-hidden="true" />
+          Add wallet
+        </ActionButton>
+        <ActionButton variant="secondary" disabled={activeCount < 2} onClick={transfer}>
+          <ArrowLeftRight size={17} aria-hidden="true" />
+          Transfer
+        </ActionButton>
+        {!list.openingConfirmedAt && (
+          <ActionButton variant="ghost" onClick={openings}>
+            Set opening balances
+          </ActionButton>
+        )}
+      </div>
+
+      {list.wallets.length > 0 && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {list.wallets.map((w) => (
+            <Link
+              key={w.id}
+              href={`/activity/wallets/${w.id}`}
+              className="group block rounded-[22px] transition-transform duration-150 hover:scale-[1.01]"
+              onClick={() => setActiveWalletId(w.id)}
+            >
+              <WalletCard wallet={w} masked={masked} />
+              <div className="mt-1.5 flex items-center justify-between px-1 text-xs text-[var(--mute)]">
+                <span className="truncate font-medium text-[var(--ink)]">{w.name}</span>
+                <span>{walletRoleLabel(w)}</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
-    {list.wallets.length === 0 && <EmptyState icon={WalletIcon} title="Belum ada dompet" description="Tambahkan dompet untuk mulai mencatat transaksi." />}
-    <div className="columns">
-      {list.wallets.map((wallet) => {
-        const Icon = walletIcon[wallet.type];
-        return <Card key={wallet.id}><Link href={`/activity/wallets/${wallet.id}`} className="row">
-          <span className="icon-well"><Icon size={18} aria-hidden /></span>
-          <span className="row-copy"><b>{wallet.name}</b><small>{walletLabel[wallet.type]}
-            {wallet.archivedAt ? " · Diarsipkan" : wallet.protected ? " · Terlindungi" : ""}</small></span>
-          <span className="ledger-row-amount"><strong>{money(wallet.balanceIdr, locale)}</strong></span>
-          <ChevronRight size={17} aria-hidden />
-        </Link></Card>;
-      })}
-    </div>
-  </div>;
+  );
 }
 
-export function ActivityPane({ tab, list, transactions, categories, filters, nextCursor, wallet, reconciliations = [], timeZone, locale, today, initialEntry }: {
-  tab: "transactions" | "wallets"; list: WalletList; transactions: Transaction[]; categories: Category[];
-  filters: Filters; nextCursor?: string; wallet?: Wallet; reconciliations?: Reconciliation[];
-  timeZone: string; locale: string; today: string; initialEntry?: "add" | "transfer";
+export function ActivityPane({
+  tab,
+  list,
+  transactions,
+  categories,
+  filters,
+  nextCursor,
+  wallet,
+  reconciliations = [],
+  timeZone,
+  locale,
+  today,
+  initialEntry,
+}: {
+  tab: "transactions" | "wallets";
+  list: WalletList;
+  transactions: Transaction[];
+  categories: Category[];
+  filters: Filters;
+  nextCursor?: string;
+  wallet?: Wallet;
+  reconciliations?: Reconciliation[];
+  timeZone: string;
+  locale: string;
+  today: string;
+  initialEntry?: "add" | "transfer";
 }) {
-  const [modal, show] = useState<Modal | null>(() => initialEntry
-    ? { view: "entry", type: initialEntry === "transfer" ? "TRANSFER" : "EXPENSE" } : null);
+  const [modal, show] = useState<Modal | null>(() =>
+    initialEntry ? { view: "entry", type: initialEntry === "transfer" ? "TRANSFER" : "EXPENSE" } : null,
+  );
+  const { masked } = usePrivacy();
   const action = useLedgerAction();
   const feeId = useId();
 
@@ -225,114 +483,326 @@ export function ActivityPane({ tab, list, transactions, categories, filters, nex
   const entry = (type?: TransactionType) => open({ view: "entry", type });
 
   return (
-    <div className="view">
+    <div className="grid gap-4">
       {!wallet && <ActivityTabs tab={tab} />}
       <Feedback text={action.success} />
 
-      {wallet ? <>
-        <section className="hero">
-          <p className="label">{walletLabel[wallet.type]}{wallet.archivedAt ? " · Diarsipkan" : wallet.protected ? " · Terlindungi" : ""}</p>
-          <h2>{wallet.name}</h2><p className="amount my-2">{money(wallet.balanceIdr, locale)}</p>
-          {wallet.allocatedIdr && wallet.allocatedIdr !== "0" && <p className="subtle">Dana tujuan {money(wallet.allocatedIdr, locale)}</p>}
-          {wallet.protectedIdr && wallet.protectedIdr !== "0" && <p className="subtle">Terlindungi {money(wallet.protectedIdr, locale)} · Dana belanja {money(wallet.spendableIdr ?? "0", locale)}</p>}
-          {wallet.openedAt && <p className="subtle">Saldo awal diamati {dateLabel(wallet.openedAt, timeZone, locale)}</p>}
-        </section>
-        {!wallet.archivedAt && <Card className="form-stack">
-          <div className="ledger-actions">
-            <Button onClick={() => entry("EXPENSE")}><Plus size={17} />Tambah transaksi</Button>
-            {wallet.type !== "LIABILITY" && <Button variant="secondary" onClick={() => entry("TRANSFER")}><ArrowLeftRight size={17} />Transfer</Button>}
-            <Button variant="secondary" onClick={() => entry("ADJUSTMENT")}>Sesuaikan saldo</Button>
-            <Button variant="secondary" onClick={() => open({ view: "reconcile" })}><ClipboardCheck size={17} />Rekonsiliasi</Button>
-            <Button variant="outline" onClick={() => open({ view: "wallet" })}>Edit dompet</Button>
-            <Button variant="danger" disabled={wallet.balanceIdr !== "0"} onClick={() => open({ view: "archive" })}>Arsipkan</Button>
+      {wallet ? (
+        <>
+          <div className="mx-auto w-full max-w-[400px]">
+            <WalletCard wallet={wallet} masked={masked} />
           </div>
-          {wallet.balanceIdr !== "0" && <p className="label">Dompet harus bersaldo nol sebelum diarsipkan.</p>}
-        </Card>}
-        <h2>Riwayat transaksi</h2>
-        <History transactions={transactions} open={detail} timeZone={timeZone} locale={locale} walletId={wallet.id} liability={wallet.type === "LIABILITY"} />
-        {nextCursor && <Link className="button" href={activityHref({ walletId: wallet.id, cursor: nextCursor })}>Riwayat berikutnya</Link>}
-        {reconciliations.length > 0 && <Card>
-          <h2>Riwayat rekonsiliasi</h2>
-          {reconciliations.map((row) => <div className="row" key={row.id}>
-            <span className="icon-well"><Check size={17} /></span><span className="row-copy">
-              <b>{dateLabel(row.observedAt, timeZone, locale)}</b>
-              <small>Aktual {money(row.observedIdr, locale)} · Buku besar {money(row.expectedIdr, locale)}</small>
-            </span><span className="ledger-row-amount"><strong>{money(row.discrepancyIdr, locale, true)}</strong>
-              <small className="label">{row.adjustmentId ? "Penyesuaian tercatat" : "Pemeriksaan"}</small></span>
-          </div>)}
-        </Card>}
-      </> : tab === "wallets" ? (
-        <WalletOverview list={list} locale={locale} create={() => open({ view: "wallet" })}
-          transfer={() => entry("TRANSFER")} openings={() => open({ view: "openings" })} />
-      ) : <>
-        <FilterBar filters={filters} wallets={list.wallets} categories={categories} today={today} />
-        <Button variant="outline" className="justify-self-start" onClick={() => open({ view: "categories" })}><FolderOpen size={17} />Kelola kategori</Button>
-        <History transactions={transactions} open={detail} timeZone={timeZone} locale={locale} walletId={filters.walletId}
-          liability={list.wallets.some((item) => item.id === filters.walletId && item.type === "LIABILITY")} />
-        {filters.cursor && <Link className="button" href={activityHref({ ...filters, cursor: undefined })}>Halaman pertama</Link>}
-        {nextCursor && <Link className="button" href={activityHref({ ...filters, cursor: nextCursor })}>Riwayat berikutnya</Link>}
-        {list.wallets.some((item) => !item.archivedAt)
-          ? <Button className="ledger-fab" onClick={() => entry()}><Plus size={20} />Tambah transaksi</Button>
-          : <Link className="button justify-self-start" data-variant="primary" href="/activity?tab=wallets">Siapkan dompet</Link>}
-      </>}
 
-      {modal?.view === "wallet" && <Sheet title={wallet ? "Edit dompet" : "Tambah dompet"} close={close}>
+          <Surface className="grid gap-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="serif text-[28px] leading-tight text-[var(--ink)]">{wallet.name}</h2>
+              <span className="eyebrow">{walletRoleLabel(wallet)}</span>
+            </div>
+            {wallet.allocatedIdr && wallet.allocatedIdr !== "0" && (
+              <p className="sub">
+                Goal-allocated <AnimatedMoney valueIdr={wallet.allocatedIdr} masked={masked} />
+              </p>
+            )}
+            {wallet.protectedIdr && wallet.protectedIdr !== "0" && (
+              <p className="sub">
+                Protected <AnimatedMoney valueIdr={wallet.protectedIdr} masked={masked} /> · Spendable{" "}
+                <AnimatedMoney valueIdr={wallet.spendableIdr ?? "0"} masked={masked} />
+              </p>
+            )}
+            {wallet.openedAt && (
+              <p className="sub">Opening observed {dateLabel(wallet.openedAt, timeZone)}</p>
+            )}
+            {!wallet.archivedAt && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <ActionButton variant="primary" onClick={() => entry("EXPENSE")}>
+                  <Plus size={16} aria-hidden="true" />
+                  Add entry
+                </ActionButton>
+                {wallet.type !== "LIABILITY" && (
+                  <ActionButton variant="secondary" onClick={() => entry("TRANSFER")}>
+                    <ArrowLeftRight size={16} aria-hidden="true" />
+                    Transfer
+                  </ActionButton>
+                )}
+                <ActionButton variant="secondary" onClick={() => entry("ADJUSTMENT")}>
+                  Adjust balance
+                </ActionButton>
+                <ActionButton variant="secondary" onClick={() => open({ view: "reconcile" })}>
+                  <ClipboardCheck size={16} aria-hidden="true" />
+                  Reconcile
+                </ActionButton>
+                <ActionButton variant="ghost" onClick={() => open({ view: "wallet" })}>
+                  Edit wallet
+                </ActionButton>
+                <ActionButton
+                  variant="danger"
+                  disabled={wallet.balanceIdr !== "0"}
+                  onClick={() => open({ view: "archive" })}
+                >
+                  Archive
+                </ActionButton>
+              </div>
+            )}
+            {!wallet.archivedAt && wallet.balanceIdr !== "0" && (
+              <p className="text-xs text-[var(--mute)]">
+                Wallet balance must be Rp0 before it can be archived.
+              </p>
+            )}
+          </Surface>
+
+          <section className="grid gap-2" aria-label="Wallet transactions">
+            <h2 className="serif text-[26px] text-[var(--ink)]">Activity</h2>
+            <ReceiptStrip
+              transactions={transactions}
+              timeZone={timeZone}
+              walletId={wallet.id}
+              liability={wallet.type === "LIABILITY"}
+              masked={masked}
+              emptyMessage="No transactions recorded for this wallet yet."
+              onSelect={detail}
+              footer={
+                nextCursor ? (
+                  <Link
+                    className="b-btn w-full b-rv-btn"
+                    href={activityHref({ walletId: wallet.id, cursor: nextCursor })}
+                  >
+                    Load more
+                  </Link>
+                ) : undefined
+              }
+            />
+          </section>
+
+          {reconciliations.length > 0 && (
+            <Surface className="grid gap-2">
+              <h2 className="serif text-2xl text-[var(--ink)]">Reconciliation history</h2>
+              {reconciliations.map((row) => (
+                <div key={row.id} className="row">
+                  <span className="icon-well">
+                    <Check size={17} aria-hidden="true" />
+                  </span>
+                  <span className="row-copy">
+                    <b>{dateLabel(row.observedAt, timeZone)}</b>
+                    <small>
+                      Counted {masked ? "Rp••••" : money(row.observedIdr, "en-GB")} · Ledger{" "}
+                      {masked ? "Rp••••" : money(row.expectedIdr, "en-GB")}
+                    </small>
+                  </span>
+                  <span className="ledger-row-amount">
+                    <strong>{masked ? "Rp••••" : money(row.discrepancyIdr, "en-GB", true)}</strong>
+                    <small className="label">{row.adjustmentId ? "Adjustment posted" : "Checked"}</small>
+                  </span>
+                </div>
+              ))}
+            </Surface>
+          )}
+        </>
+      ) : tab === "wallets" ? (
+        <WalletOverview
+          list={list}
+          masked={masked}
+          create={() => open({ view: "wallet" })}
+          transfer={() => entry("TRANSFER")}
+          openings={() => open({ view: "openings" })}
+        />
+      ) : (
+        <>
+          <FilterBar filters={filters} wallets={list.wallets} categories={categories} today={today} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ActionButton variant="ghost" onClick={() => open({ view: "categories" })}>
+              <FolderOpen size={16} aria-hidden="true" />
+              Manage categories
+            </ActionButton>
+            {list.wallets.some((w) => !w.archivedAt) ? (
+              <ActionButton variant="primary" onClick={() => entry()}>
+                <Plus size={17} aria-hidden="true" />
+                Add entry
+              </ActionButton>
+            ) : (
+              <Link className="b-btn" data-variant="primary" href="/activity?tab=wallets">
+                Set up a wallet
+              </Link>
+            )}
+          </div>
+
+          <ReceiptStrip
+            transactions={transactions}
+            timeZone={timeZone}
+            walletId={filters.walletId}
+            liability={list.wallets.some((item) => item.id === filters.walletId && item.type === "LIABILITY")}
+            masked={masked}
+            onSelect={detail}
+            footer={
+              filters.cursor || nextCursor ? (
+                <div className="flex gap-2">
+                  {filters.cursor && (
+                    <Link
+                      className="b-btn flex-1 b-rv-btn"
+                      href={activityHref({ ...filters, cursor: undefined })}
+                    >
+                      First page
+                    </Link>
+                  )}
+                  {nextCursor && (
+                    <Link
+                      className="b-btn flex-1 b-rv-btn"
+                      href={activityHref({ ...filters, cursor: nextCursor })}
+                    >
+                      Load more
+                    </Link>
+                  )}
+                </div>
+              ) : undefined
+            }
+          />
+        </>
+      )}
+
+      <BottomSheet
+        open={modal?.view === "wallet"}
+        title={wallet ? "Edit wallet" : "Add wallet"}
+        busy={action.pending}
+        onClose={close}
+      >
         <WalletForm wallet={wallet} timeZone={timeZone} action={action} close={close} />
-      </Sheet>}
-      {modal?.view === "openings" && <Sheet title="Saldo awal dompet" close={close}>
+      </BottomSheet>
+
+      <BottomSheet
+        open={modal?.view === "openings"}
+        title="Opening balances"
+        busy={action.pending}
+        onClose={close}
+      >
         <OpeningWalletsForm timeZone={timeZone} action={action} close={close} />
-      </Sheet>}
-      {modal?.view === "entry" && <Sheet title={modal.transaction ? "Koreksi transaksi" : modal.type === "ADJUSTMENT" ? "Sesuaikan saldo" : "Tambah transaksi"} close={close}>
-        <TransactionForm wallets={list.wallets} categories={categories} original={modal.transaction} presetWallet={wallet?.id ?? filters.walletId}
-          presetType={modal.type} timeZone={timeZone} action={action} close={close} />
-      </Sheet>}
-      {modal?.view === "categories" && <Sheet title="Kategori" close={close}>
+      </BottomSheet>
+
+      <BottomSheet
+        open={modal?.view === "entry"}
+        title={
+          modal?.view === "entry" && modal.transaction
+            ? "Edit entry"
+            : modal?.view === "entry" && modal.type === "ADJUSTMENT"
+              ? "Adjust balance"
+              : "New entry"
+        }
+        busy={action.pending}
+        onClose={close}
+      >
+        {modal?.view === "entry" && (
+          <TransactionForm
+            wallets={list.wallets}
+            categories={categories}
+            original={modal.transaction}
+            presetWallet={wallet?.id ?? filters.walletId}
+            presetType={modal.type}
+            timeZone={timeZone}
+            action={action}
+            close={close}
+          />
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        open={modal?.view === "categories"}
+        title="Categories"
+        busy={action.pending}
+        onClose={close}
+      >
         <CategoryForm categories={categories} action={action} close={close} />
-      </Sheet>}
-      {modal?.view === "reconcile" && wallet && <Sheet title="Rekonsiliasi dompet" close={close}>
-        <ReconcileForm wallet={wallet} timeZone={timeZone} locale={locale} action={action} close={close} />
-      </Sheet>}
-      {modal?.view === "detail" && <Sheet title="Detail transaksi" close={close}>
-        <TransactionDetail transaction={modal.transaction} locale={locale} timeZone={timeZone}
-          onEdit={() => open({ view: "entry", transaction: modal.transaction })}
-          onReverse={() => open({ view: "reverse", transaction: modal.transaction })} />
-      </Sheet>}
-      {modal?.view === "reverse" && <Sheet title="Balikkan transaksi?" compact close={close}>
-        <form className="ledger-sheet-form" onSubmit={async (event: FormEvent<HTMLFormElement>) => {
-          event.preventDefault();
-          const feeDisposition = fieldText(new FormData(event.currentTarget), "feeDisposition");
-          if (await action.run(`/api/transactions/${modal.transaction.id}/reversal`, "POST", { feeDisposition: feeDisposition || undefined })) {
-            close();
-            action.saved("Pembalikan transaksi tersimpan.");
-          }
-        }}>
-          <div className="ledger-sheet-body form-stack">
-            <p>Pembalikan berlaku pada tanggal transaksi asal. Riwayat pencatatan tetap terlihat.</p>
-            {modal.transaction.activeFeeId && <Field id={feeId} label="Biaya transfer tercatat">
-              <select className="field-control" id={feeId} name="feeDisposition" required defaultValue="">
-                <option value="">Pilih tindakan</option><option value="retain">Pertahankan biaya</option><option value="reverse">Balikkan biaya</option>
-              </select>
-            </Field>}
+      </BottomSheet>
+
+      <BottomSheet
+        open={modal?.view === "reconcile" && Boolean(wallet)}
+        title="Reconcile wallet"
+        busy={action.pending}
+        onClose={close}
+      >
+        {wallet && (
+          <ReconcileForm wallet={wallet} timeZone={timeZone} locale={locale} action={action} close={close} />
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        open={modal?.view === "detail"}
+        title="Transaction"
+        onClose={close}
+      >
+        {modal?.view === "detail" && (
+          <TransactionDetailBody
+            transaction={modal.transaction}
+            timeZone={timeZone}
+            masked={masked}
+            onEdit={() => open({ view: "entry", transaction: modal.transaction })}
+            onReverse={() => open({ view: "reverse", transaction: modal.transaction })}
+          />
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        open={modal?.view === "reverse"}
+        title="Reverse transaction?"
+        busy={action.pending}
+        onClose={close}
+      >
+        {modal?.view === "reverse" && (
+          <form
+            className="grid gap-4"
+            onSubmit={async (event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              const feeDisposition = fieldText(new FormData(event.currentTarget), "feeDisposition");
+              if (
+                await action.run(`/api/transactions/${modal.transaction.id}/reversal`, "POST", {
+                  feeDisposition: feeDisposition || undefined,
+                })
+              ) {
+                close();
+                action.saved("Transaction reversal posted.");
+              }
+            }}
+          >
+            <p className="sub">
+              Reversal posts on the original transaction date while keeping the full ledger history intact.
+            </p>
+            {modal.transaction.activeFeeId && (
+              <Field id={feeId} label="Linked transfer fee">
+                <select className="b-input" id={feeId} name="feeDisposition" required defaultValue="">
+                  <option value="">Choose action</option>
+                  <option value="retain">Keep fee</option>
+                  <option value="reverse">Reverse fee</option>
+                </select>
+              </Field>
+            )}
             <Feedback text={action.error} error />
-          </div>
-          <FormFooter close={close} pending={action.pending} label="Balikkan transaksi" danger />
-        </form>
-      </Sheet>}
-      {modal?.view === "archive" && wallet && <Sheet title="Arsipkan dompet?" compact close={close}>
-        <form className="ledger-sheet-form" onSubmit={async (event) => {
-          event.preventDefault();
-          if (await action.run(`/api/wallets/${wallet.id}`, "PATCH", { archive: true })) {
-            close();
-            action.saved("Dompet diarsipkan.");
-          }
-        }}>
-          <div className="ledger-sheet-body form-stack">
-            <p>Dompet tidak dapat menerima transaksi baru. Riwayatnya tetap tersedia.</p>
+            <FormFooter close={close} pending={action.pending} label="Reverse transaction" danger />
+          </form>
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        open={modal?.view === "archive" && Boolean(wallet)}
+        title="Archive wallet?"
+        busy={action.pending}
+        onClose={close}
+      >
+        {wallet && (
+          <form
+            className="grid gap-4"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (await action.run(`/api/wallets/${wallet.id}`, "PATCH", { archive: true })) {
+                close();
+                action.saved("Wallet archived.");
+              }
+            }}
+          >
+            <p className="sub">
+              Archived wallets cannot receive new transactions, but their historical postings remain preserved.
+            </p>
             <Feedback text={action.error} error />
-          </div>
-          <FormFooter close={close} pending={action.pending} label="Arsipkan dompet" danger />
-        </form>
-      </Sheet>}
+            <FormFooter close={close} pending={action.pending} label="Archive wallet" danger />
+          </form>
+        )}
+      </BottomSheet>
     </div>
   );
 }

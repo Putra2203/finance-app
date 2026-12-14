@@ -53,9 +53,13 @@ export function NotificationRuntime({children}:{children:ReactNode}) {
   return <noticeCount.Provider value={count}>{children}</noticeCount.Provider>;
 }
 
+export function useUnreadCount() {
+  return useContext(noticeCount);
+}
+
 export function NotificationBell() {
   const count=useContext(noticeCount);
-  return <Link className="icon-button notification-bell" href="/notifications" prefetch={false} aria-label={count?`Notifikasi, ${count} belum dibaca`:"Notifikasi"}>
+  return <Link className="b-rnd notification-bell" href="/notifications" prefetch={false} aria-label={count?`Notifications, ${count} unread`:"Notifications"}>
     <Bell size={20} aria-hidden />{count>0&&<span className="notification-badge" aria-hidden>{count>99?"99+":count}</span>}</Link>;
 }
 

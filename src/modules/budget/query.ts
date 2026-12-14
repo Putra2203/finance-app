@@ -10,7 +10,7 @@ export function useFinancialSummary(initial: BudgetSummary) {
     queryFn: async (): Promise<BudgetSummary> => {
       const url = initial.on === initial.today ? "/api/dashboard" : "/api/dashboard?on=" + initial.on;
       const response = await fetch(url, { cache: "no-store" });
-      if (!response.ok) throw new Error("Ringkasan belum bisa dimuat.");
+      if (!response.ok) throw new Error("Summary couldn’t load.");
       return (await response.json()).data;
     },
     initialData: initial,

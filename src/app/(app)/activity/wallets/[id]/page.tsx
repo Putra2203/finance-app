@@ -4,7 +4,7 @@ import { ActivityPane } from "@/modules/ledger/activity/activity-pane";
 import { uuid } from "@/modules/ledger/domain/contracts";
 import { LedgerError, listTransactions, readLedger } from "@/modules/ledger/domain/views";
 
-export const metadata = { title: "Detail dompet" };
+export const metadata = { title: "Wallet detail" };
 
 export default async function WalletDetail({ params }: { params: Promise<{ id: string }> }) {
   const { client, account } = await requireAccount();

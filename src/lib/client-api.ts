@@ -8,10 +8,13 @@ export async function send<T>(path: string, method: "POST" | "PATCH", body?: unk
     const payload = await response.json();
     if (response.ok) return { data: payload.data as T };
     return {
-      error: typeof payload.error?.message === "string" ? payload.error.message : "Permintaan gagal. Coba lagi.",
+      error:
+        typeof payload.error?.message === "string"
+          ? payload.error.message
+          : "Request failed. Nothing was changed.",
       fields: payload.error?.fieldErrors as Record<string, string[]> | undefined,
     };
   } catch {
-    return { error: "Tidak dapat terhubung. Periksa koneksi lalu coba lagi." };
+    return { error: "Could not reach the server. Check your connection and try again." };
   }
 }

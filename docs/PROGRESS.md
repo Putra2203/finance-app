@@ -12,9 +12,18 @@ Planning and independent review are complete. The owner approved M0, and M0 pass
 | M2 | Complete | M2-01 and M2-02 verified locally. The M2 migration is installed and the owner's first budget is saved in the local database. |
 | M3 | Waiting for email fixtures | M3-01 through M3-04 are implemented. The owner connected Gmail and verified one real myBCA HTML top-up in the local review queue. The local ledger has one balanced BCA-to-ShopeePay transfer with its Gmail source after owner correction. ShopeePay payment fixtures and hosted acceptance remain open. |
 | M4 | Complete locally | Goal lifecycle, atomic cash claims and contributions, emergency coverage, ledger-backed Wealth, and deterministic projection verified. |
-| M5 | Waiting for configuration | M5-01 through M5-03 implemented. Vercel build configuration passed local validation. Hosted HTTPS, VAPID, V04 scheduler and V05 iPhone acceptance are open. |
+| M5 and MVP QA | Production smoke passed, QA in progress | The owner confirmed hosted push delivery and navigation on iPhone. Remaining production checks and evidence are tracked in the [MVP release QA report](MVP_RELEASE_QA.md). |
 | M6–M8 | Pending | Planning, portfolio, simulator and deterministic assistant checks. Gemini activation is conditional. |
 | M9 | Pending | Security, quota observation, backup and restore rehearsal, production smoke and rollback evidence. |
+| Experience 2.0 · E0 | Approved | Direction B (Neo Physical Wallet) audit, conflict resolution, architecture, and E0–E8 task briefs recorded in [docs/experience-v2/progress.md](experience-v2/progress.md). |
+| Experience 2.0 · E1 | Approved | Installed `motion`, self-hosted `Instrument Serif`, Direction B tokens/materials/`.skm` skeletons, motion/loading/sheet/UI primitives, and English `BigInt` formatters. |
+| Experience 2.0 · E2 | Approved | Replaced app shell with Direction B `WalletShell`, mobile `WalletClaspDock`, desktop `112px` rail + persistent `WalletDeskPane` (`>=800px`), and `ExperienceProvider`. |
+| Experience 2.0 · E3 | Approved | Implemented ISO `1.586` physical `WalletCard`, felt-pocket `WalletStack`, parchment `ReceiptStrip`, Direction B `ActivityPane`, `TransactionForm`, and Gmail `SyncPane` + review tickets. |
+| Experience 2.0 · E4 | Approved | Transformed `/home` into Direction B editorial composition and restyled `MoneyChart`. |
+| Experience 2.0 · E5 | Approved | Rebuilt `/plan` and `/wealth` in Direction B with pure SVG charts, envelopes, milestone map, and M4 deterministic projection. |
+| Experience 2.0 · E6 | Approved | Upgraded Notifications, Settings/Privacy/Profile, Assistant unavailable state, Login/Logout, PWA offline privacy screen, and error boundaries. |
+| Experience 2.0 · E7 | Approved | Completed loading & English consistency audit (0 interactive Indonesian UI strings remaining). |
+| Experience 2.0 · E8 | Complete — Ready with conditions | Added canonical financial invariant regression test, passed lint, typecheck, and 60/60 unit tests, verified 0 backend/CSP/reference edits, and authored [RELEASE_REPORT.md](experience-v2/RELEASE_REPORT.md) (`EXPERIENCE V2 READY WITH CONDITIONS`). |
 
 ## M0 acceptance
 

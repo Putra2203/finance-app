@@ -38,7 +38,7 @@ self.addEventListener("fetch", event => {
   if (url.origin!==self.location.origin || request.method!=="GET") return;
   if (request.mode==="navigate") {
     event.respondWith(fetch(request,{cache:"no-store"}).catch(async ()=>
-      await staticFallback(offline) || new Response("Compound sedang offline.",{status:503,headers:{"Content-Type":"text/plain;charset=utf-8"}})));
+      await staticFallback(offline) || new Response("Compound is offline.",{status:503,headers:{"Content-Type":"text/plain;charset=utf-8"}})));
     return;
   }
   if (publicFiles.has(url.pathname) && !url.search) {
@@ -59,7 +59,7 @@ self.addEventListener("push",event=>{
   event.waitUntil((async()=>{
     let id;
     try {const value=event.data?.json()?.id;if(typeof value==="string"&&uuid.test(value))id=value;} catch {}
-    let body="Ada aktivitas baru di Compound.";
+    let body="New activity in Compound.";
     let count;
     if(id){
       try{

@@ -16,7 +16,9 @@ M4-01 and M4-02 are complete locally. The owner database has `20261211060000_goa
 
 M5-01 through M5-03 are implemented. The owner-local database has `20261211070000_notifications.sql`. The worker caches only the generic offline shell and approved public icon. The Notification Center and preference screens use the existing app shell. Event generation and delivery are separated. See [M5 acceptance](PROGRESS.md#m5-acceptance) and the [M5 runbook](DEPLOYMENT.md#m5-installation-and-web-push).
 
-**Next task** Deploy the myBCA parser update, then ask the owner to retry the two existing hosted review items and verify the extracted fields before confirming or linking a ledger entry. See [Gmail configuration](DEPLOYMENT.md#m3-gmail-configuration). Complete the remaining Gmail release gates, configure VAPID and validate the Supabase scheduler under V04, then test installation, push, navigation, offline recovery, logout and updates on the owner's iPhone under V05. After those gates, run integrated MVP Quality Assurance.
+**Next task** Continue [MVP Quality Assurance](MVP_RELEASE_QA.md). The owner confirmed production smoke, iPhone push navigation, a disposable restore, and a Gmail run at the three-hour cadence. Record hosted access, platform usage, and remaining device and Gmail checks.
+
+**Experience 2.0 (Direction B — Neo Physical Wallet)** All milestones E0–E8 are complete (lint, typecheck, 60/60 unit tests passing; zero backend/CSP/reference edits; not deployed). Release verdict: **`EXPERIENCE V2 READY WITH CONDITIONS`** — see [docs/experience-v2/RELEASE_REPORT.md](experience-v2/RELEASE_REPORT.md) for the local build/E2E/iPhone 12 sign-off steps.
 
 ## For each session
 

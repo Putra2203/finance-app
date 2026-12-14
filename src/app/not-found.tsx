@@ -1,13 +1,16 @@
 import Link from "next/link";
-import { Card } from "@/components/ui/primitives";
+import { Surface } from "@/components/ui/wallet-primitives";
 
 export default function NotFound() {
   return (
     <main className="auth-frame">
-      <Card className="form-stack">
-        <h1>Halaman tidak ditemukan</h1>
-        <Link className="button" data-variant="primary" href="/home">Ke Beranda</Link>
-      </Card>
+      <Surface className="grid gap-3">
+        <h1 className="serif text-3xl text-[var(--ink)]">Page not found</h1>
+        <p className="sub">The page you requested doesn’t exist or has moved.</p>
+        <Link className="b-btn justify-self-start" data-variant="primary" href="/home">
+          Go to Home
+        </Link>
+      </Surface>
     </main>
   );
 }

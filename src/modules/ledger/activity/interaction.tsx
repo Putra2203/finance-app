@@ -25,7 +25,7 @@ export function Sheet({ title, close, children, compact = false }: {
       <div className="ledger-sheet-layout">
         <div className="sheet-handle" aria-hidden />
         <header className="sheet-heading"><h2 id={id}>{title}</h2>
-          <button type="button" className="icon-button" aria-label="Tutup" onClick={close}><X size={20} /></button>
+          <button type="button" className="icon-button" aria-label="Close" onClick={close}><X size={20} /></button>
         </header>
         {children}
       </div>
@@ -56,12 +56,16 @@ export function useLedgerAction() {
       });
       const result = await response.json();
       if (!response.ok) {
-        setError(typeof result.error?.message === "string" ? result.error.message : "Permintaan belum tersimpan.");
+        setError(
+          typeof result.error?.message === "string"
+            ? result.error.message
+            : "We couldn’t save this. Nothing was changed.",
+        );
         return null;
       }
       return result.data as T;
     } catch {
-      setError("Koneksi terputus. Coba ulangi dengan data yang sama.");
+      setError("Connection lost before confirmation. Check your activity or retry with the same details.");
       return null;
     } finally {
       busy.current = false;
@@ -89,9 +93,9 @@ export function FormFooter({ close, pending, label, danger = false }: {
   close: () => void; pending: boolean; label: string; danger?: boolean;
 }) {
   return <footer className="sheet-footer">
-    <Button variant="outline" onClick={close}>Batal</Button>
+    <Button variant="outline" onClick={close}>Cancel</Button>
     <Button type="submit" variant={danger ? "danger" : "primary"} disabled={pending}>
-      {pending ? "Menyimpan…" : label}
+      {pending ? "Saving…" : label}
     </Button>
   </footer>;
 }

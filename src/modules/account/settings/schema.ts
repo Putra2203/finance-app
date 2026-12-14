@@ -4,14 +4,14 @@ const maxIdr = 9_223_372_036_854_775_807n;
 
 export const idr = z.string().refine(
   (value) => /^(0|[1-9][0-9]{0,18})$/.test(value) && BigInt(value) <= maxIdr,
-  "Masukkan nominal rupiah bulat yang valid.",
+  "Enter a valid whole IDR amount.",
 );
-const positiveIdr = idr.refine((value) => value !== "0", "Nominal harus lebih dari Rp0.");
+const positiveIdr = idr.refine((value) => value !== "0", "Amount must be above Rp0.");
 
 export const themes = ["system", "light", "dark"] as const;
 
 export const settingsSchema = z.strictObject({
-  displayName: z.string().trim().min(2, "Masukkan nama Anda.").max(60, "Maksimal 60 karakter."),
+  displayName: z.string().trim().min(2, "Enter your name.").max(60, "Maximum 60 characters."),
   locale: z.enum(["id-ID", "en-US"]),
   timezone: z.string().min(1).max(80).refine((value) => {
     try {
@@ -20,7 +20,7 @@ export const settingsSchema = z.strictObject({
     } catch {
       return false;
     }
-  }, "Masukkan zona waktu IANA yang valid."),
+  }, "Enter a valid IANA time zone."),
   theme: z.enum(themes),
   payday: z.number().int().min(1).max(31).nullable(),
   bonusFrequency: z.number().int().min(0).max(12),
@@ -38,11 +38,11 @@ export const settingsPatchSchema = settingsSchema.partial().superRefine((setting
   const { salaryIdr, maximumBonusIdr, livingBudgetIdr, transportBudgetIdr } = settings;
   if (salaryIdr && maximumBonusIdr && idr.safeParse(salaryIdr).success
       && idr.safeParse(maximumBonusIdr).success && BigInt(salaryIdr) + BigInt(maximumBonusIdr) > maxIdr) {
-    context.addIssue({ code: "custom", path: ["maximumBonusIdr"], message: "Total pendapatan melebihi batas." });
+    context.addIssue({ code: "custom", path: ["maximumBonusIdr"], message: "Total income exceeds the maximum limit." });
   }
   if (livingBudgetIdr && transportBudgetIdr && idr.safeParse(livingBudgetIdr).success
       && idr.safeParse(transportBudgetIdr).success && BigInt(transportBudgetIdr) > BigInt(livingBudgetIdr)) {
-    context.addIssue({ code: "custom", path: ["transportBudgetIdr"], message: "Transportasi tidak boleh melebihi anggaran hidup." });
+    context.addIssue({ code: "custom", path: ["transportBudgetIdr"], message: "Transport budget cannot exceed living budget." });
   }
 });
 
