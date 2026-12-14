@@ -2,13 +2,12 @@
 
 ## Current State
 
-- **Branch**: `main` (local fidelity correction F0–F4 uncommitted, not deployed).
-- **Fidelity Verdict**: **`EXPERIENCE FIDELITY READY WITH CONDITIONS`** — see [FIDELITY_CORRECTION_REPORT.md](FIDELITY_CORRECTION_REPORT.md) and [RELEASE_REPORT.md](RELEASE_REPORT.md).
-- **Resolved in F0–F4 Fidelity Correction**:
-  - Neutral non-Home parent `(app)/loading.tsx` + complete per-route Direction B skeletons reusing `<WalletCard skeleton />` and matching SVG chart viewBoxes.
-  - `WalletStack` first-load fan-out, mouse 3D tilt, GPU `useMotionValue` drag physics, and FLIP origin capture; `ExpandedWalletCard` cross-route FLIP entrance + mobile scroll-linked sticky pill; `WalletClaspDock` clasp-origin arc (`22ms` stagger).
-  - Isolated dev-only `/dev/experience-harness` (`notFound()` in prod) verified in Chrome DevTools (`1.586` 0px card skeleton drift, 7/7 route skeletons 0 overflow, 0 console errors).
-  - Verified `npm run lint` PASS, `npm run typecheck` PASS, `npm run test` PASS (7 files, **60/60** tests), and `npx next build --webpack` PASS (**45/45** routes).
+- **Branch**: `main` (local structural loading & responsive containment follow-up uncommitted, not deployed).
+- **Verdict**: **`STRUCTURAL LOADING READY WITH CONDITIONS`** — see [FIDELITY_CORRECTION_REPORT.md](FIDELITY_CORRECTION_REPORT.md) and [RELEASE_REPORT.md](RELEASE_REPORT.md).
+- **Resolved in Structural Loading Follow-up**:
+  - Fixed `SkeletonBoundary` (`contentClassName` on inner `inert` wrapper + `min-w-0 max-w-full`), added `SkeletonSlot` `line`/`multiline` variants, fixed CSS Grid `minmax(0, 1fr)` containment on `.b-view-pad`/`.b-content`/`.b-env`/`.b-card-s`, and upgraded root `src/app/loading.tsx` to destination-safe `ShellLoadingFrame`.
+  - Playwright 9-viewport audit (`320x568` through `1440x900`) passed **99/99** (0px horizontal overflow, 0 console errors, `1.586` 0px card drift at `390x844`).
+  - Verified `npm run lint` PASS, `npm run typecheck` PASS, `npm run test` PASS (**61/61** tests), and `npx next build --webpack` PASS (**45/45** routes).
 
 ## Remaining Conditions Before Step 12 (Final Production Release)
 

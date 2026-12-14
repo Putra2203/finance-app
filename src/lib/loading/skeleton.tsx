@@ -5,9 +5,10 @@ import { COMPONENT_LABELS, EMPTY_COPY, type ComponentKey, type ContentState } fr
 
 /**
  * Shared-geometry skeleton boundary.
- * When `status === "pending"`, applies `.skm`, `inert`, `aria-busy="true"`,
- * coordinated vertical shimmer lag (`--sk-delay`), and a polite screen-reader announcement.
- * Never replaces valid content during background refresh.
+ * - `className` styles the outer boundary container (e.g., `min-[800px]:hidden`).
+ * - `contentClassName` styles the direct parent of `children` (e.g., `grid gap-3`) in BOTH
+ *   `pending` and `ready` states so grid/flex gaps never collapse inside the `inert` wrapper.
+ * - Both outer and inner wrappers enforce `min-w-0 max-w-full` to prevent intrinsic overflow.
  */
 export function SkeletonBoundary({
   componentKey,
@@ -18,6 +19,7 @@ export function SkeletonBoundary({
   emptyDescription,
   errorMessage,
   className = "",
+  contentClassName = "",
   children,
 }: {
   componentKey: ComponentKey;
@@ -28,7 +30,8 @@ export function SkeletonBoundary({
   emptyDescription?: string;
   errorMessage?: string;
   className?: string;
-  children: ReactNode;
+  contentClassName?: string;
+  children?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const label = COMPONENT_LABELS[componentKey];
@@ -66,14 +69,14 @@ export function SkeletonBoundary({
     return (
       <div
         ref={ref}
-        className={`skm ${className}`.trim()}
+        className={`skm min-w-0 max-w-full ${className}`.trim()}
         data-comp={componentKey}
         aria-busy="true"
       >
         <span className="sr-only" role="status">
           Loading {label.toLowerCase()}
         </span>
-        <div inert aria-hidden="true">
+        <div inert aria-hidden="true" className={`min-w-0 max-w-full ${contentClassName}`.trim()}>
           {children}
         </div>
       </div>
@@ -81,30 +84,76 @@ export function SkeletonBoundary({
   }
 
   return (
-    <div ref={ref} className={className || undefined} data-comp={componentKey}>
-      {children}
+    <div ref={ref} className={`min-w-0 max-w-full ${className}`.trim()} data-comp={componentKey}>
+      {contentClassName ? (
+        <div className={`min-w-0 max-w-full ${contentClassName}`.trim()}>{children}</div>
+      ) : (
+        children
+      )}
     </div>
   );
 }
 
+export type SkeletonSlotVariant = "value" | "line" | "multiline";
+
+const MULTILINE_WIDTHS = ["100%", "78%", "56%"] as const;
+
 /**
  * Masks a single data leaf while pending without ever mounting real private values in the DOM.
+ * - `value`: compact single-line financial/label slot sized by short placeholder, capped at 100%.
+ * - `line`: fluid percentage-width single line (zero dummy-text intrinsic width expansion).
+ * - `multiline`: responsive 2–3 line stack matching wrapped description/copy geometry.
  */
 export function SkeletonSlot({
   pending,
   placeholder,
+  variant = "value",
+  width,
+  lines = 2,
   className = "",
   children,
 }: {
   pending: boolean;
-  placeholder: string;
+  placeholder?: string;
+  variant?: SkeletonSlotVariant;
+  width?: string;
+  lines?: number;
   className?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   if (pending) {
+    if (variant === "multiline") {
+      const count = Math.max(2, Math.min(3, lines));
+      return (
+        <span className={`sk-lines ${className}`.trim()} aria-hidden="true">
+          {Array.from({ length: count }, (_, idx) => (
+            <span
+              key={idx}
+              className="sk-line"
+              style={{ width: MULTILINE_WIDTHS[idx % MULTILINE_WIDTHS.length] }}
+            />
+          ))}
+        </span>
+      );
+    }
+
+    if (variant === "line") {
+      return (
+        <span
+          className={`sk-line ${className}`.trim()}
+          style={width ? { width } : undefined}
+          aria-hidden="true"
+        />
+      );
+    }
+
     return (
-      <span className={`sk-slot ${className}`.trim()} aria-hidden="true">
-        {placeholder}
+      <span
+        className={`sk-slot ${className}`.trim()}
+        style={width ? { width } : undefined}
+        aria-hidden="true"
+      >
+        {placeholder ?? "000.000"}
       </span>
     );
   }

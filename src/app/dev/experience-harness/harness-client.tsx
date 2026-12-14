@@ -3,10 +3,13 @@
 import { useState } from "react";
 import {
   ActivityRouteSkeleton,
+  AssistantRouteSkeleton,
   HomeRouteSkeleton,
   NotificationsRouteSkeleton,
   PlanRouteSkeleton,
+  ProfileRouteSkeleton,
   SettingsRouteSkeleton,
+  ShellLoadingFrame,
   WalletDetailRouteSkeleton,
   WealthRouteSkeleton,
 } from "@/lib/loading/route-skeletons";
@@ -105,7 +108,7 @@ const SAMPLE_TXNS: Transaction[] = [
   },
 ];
 
-type Screen = "home" | "activity" | "walletDetail" | "plan" | "wealth" | "notifications" | "settings";
+type Screen = "coldLaunch" | "home" | "activity" | "walletDetail" | "plan" | "wealth" | "notifications" | "settings" | "assistant" | "profile";
 type Mode = "skeleton" | "ready" | "empty" | "error";
 
 export function ExperienceHarnessClient() {
@@ -155,7 +158,7 @@ export function ExperienceHarnessClient() {
           </div>
 
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Destination">
-            {(["home", "activity", "walletDetail", "plan", "wealth", "notifications", "settings"] as const).map((s) => (
+            {(["coldLaunch", "home", "activity", "walletDetail", "plan", "wealth", "notifications", "settings", "assistant", "profile"] as const).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -190,6 +193,7 @@ export function ExperienceHarnessClient() {
             <EmptyCard title="Nothing here yet" description="Isolated empty state preview for layout verification." />
           ) : mode === "skeleton" ? (
             <>
+              {screen === "coldLaunch" && <ShellLoadingFrame />}
               {screen === "home" && <HomeRouteSkeleton />}
               {screen === "activity" && <ActivityRouteSkeleton />}
               {screen === "walletDetail" && <WalletDetailRouteSkeleton />}
@@ -197,6 +201,8 @@ export function ExperienceHarnessClient() {
               {screen === "wealth" && <WealthRouteSkeleton />}
               {screen === "notifications" && <NotificationsRouteSkeleton />}
               {screen === "settings" && <SettingsRouteSkeleton />}
+              {screen === "assistant" && <AssistantRouteSkeleton />}
+              {screen === "profile" && <ProfileRouteSkeleton />}
             </>
           ) : (
             <div className="grid gap-4">

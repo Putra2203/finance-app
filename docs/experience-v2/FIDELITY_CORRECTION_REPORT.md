@@ -2,7 +2,18 @@
 
 **Date:** 2026-12-14  
 **Design Direction:** Direction B — Neo Physical Wallet  
-**Verdict:** **EXPERIENCE FIDELITY READY WITH CONDITIONS**
+**Verdict:** **STRUCTURAL LOADING READY WITH CONDITIONS**
+
+---
+
+## 0. Follow-up Structural Containment & Cold-Launch Correction
+
+- **`SkeletonBoundary` architecture (`src/lib/loading/skeleton.tsx`):** Separated outer `className` (visibility/grid placement such as `min-[800px]:hidden`) from `contentClassName` (inner grid/flex layout applied directly to the `inert` children container in both `pending` and `ready` states) with `min-w-0 max-w-full` on both wrappers.
+- **Responsive `SkeletonSlot` variants (`src/lib/loading/skeleton.tsx`, `src/app/globals.css`):** Added fluid `variant="line"` (percentage width) and `variant="multiline"` (2–3 line stack) to eliminate `white-space: nowrap` long dummy strings pushing CSS Grid `min-width: auto` beyond narrow mobile viewports. Added `grid-template-columns: minmax(0, 1fr); min-width: 0;` to `.b-view-pad`, `.b-content`, `.b-env`, and `min-width: 0; max-width: 100%;` to `.b-card-s`, `.b-deck`, `.b-hist`, `.skm`.
+- **Destination-safe cold-launch shell (`src/app/loading.tsx`, `ShellLoadingFrame`):** Replaced the single `auth-frame` card with a neutral Direction B `ShellLoadingFrame` (`.b-shell-root`, `.b-desk`, `.b-shell`, desktop `112px` rail + `412px` wallet desk pane at `>=800px`, mobile header, `NeutralRouteSkeleton`, and non-interactive collapsed `.b-dock`) without displaying Home-specific financial structures during non-Home hard refreshes.
+- **9-Viewport Playwright Overflow Matrix (Chromium, 99/99 PASS):** `320x568`, `360x800`, `375x667`, `390x844`, `430x932`, `768x1024`, `799x900`, `800x900`, and `1440x900` all passed **11/11** (`coldLaunch` + 9 route skeletons + `ready`) with **0px horizontal overflow** and **0 console errors**.
+- **Unit Regression Tests:** Expanded to **61/61** Vitest tests (`SkeletonBoundary` `contentClassName` placement, `SkeletonSlot` `line`/`multiline` privacy masking, `NeutralRouteSkeleton` non-Home assertion).
+- **Evidence:** `test-results/f4-followup/{home-skeleton-320,home-skeleton-390,home-ready-320,home-ready-390,plan-skeleton-390,coldLaunch-skeleton-390}.png`.
 
 ---
 

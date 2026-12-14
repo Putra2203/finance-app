@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { SkeletonBoundary, SkeletonSlot } from "@/lib/loading/skeleton";
+import { NeutralRouteSkeleton } from "@/lib/loading/route-skeletons";
 import {
   formatCompactIdr,
   formatDate,
@@ -207,5 +211,39 @@ describe("E8 canonical financial invariant scenario", () => {
     expect(formatIdr(summary.totals.spendableIdr)).toBe("Rp1.974.000");
     expect(transactionAmount(summary.recent[0], bcaId)).toBe("-200000");
     expect(transactionAmount(summary.recent[0], shopeeId)).toBe("200000");
+  });
+
+  it("SkeletonBoundary applies contentClassName to inert child container and SkeletonSlot supports line/multiline variants", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        SkeletonBoundary,
+        {
+          componentKey: "history",
+          status: "pending",
+          className: "min-[800px]:hidden",
+          contentClassName: "grid gap-3.5",
+        },
+        createElement("div", { key: "1" }, "row-1"),
+        createElement("div", { key: "2" }, "row-2"),
+      ),
+    );
+    expect(html).toContain('class="skm min-w-0 max-w-full min-[800px]:hidden"');
+    expect(html).toContain('class="min-w-0 max-w-full grid gap-3.5"');
+    expect(html).toContain('aria-busy="true"');
+
+    const lineHtml = renderToStaticMarkup(
+      createElement(SkeletonSlot, { pending: true, variant: "line", width: "72%" }, "Secret Rp5.000.000"),
+    );
+    expect(lineHtml).toContain("sk-line");
+    expect(lineHtml).not.toContain("Secret");
+
+    const multiHtml = renderToStaticMarkup(
+      createElement(SkeletonSlot, { pending: true, variant: "multiline", lines: 2 }, "Hidden copy"),
+    );
+    expect(multiHtml).toContain("sk-lines");
+    expect(multiHtml).not.toContain("Hidden");
+
+    const neutralHtml = renderToStaticMarkup(createElement(NeutralRouteSkeleton));
+    expect(neutralHtml).not.toContain("Net worth");
   });
 });
