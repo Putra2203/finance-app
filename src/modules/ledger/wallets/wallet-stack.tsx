@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, useReducedMotion, type PanInfo } from "motion/react";
+import { motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "motion/react";
 import { ChevronLeft, ChevronRight, Plus, Wallet as WalletIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Wallet } from "../domain/contracts";
@@ -33,7 +33,8 @@ export function WalletStack({
 }: WalletStackProps) {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
-  const [dragOffset, setDragOffset] = useState(0);
+  const dragX = useMotionValue(0);
+  const dragRotate = useTransform(dragX, [-160, 0, 160], [-5.5, 0, 5.5]);
   const [liveMessage, setLiveMessage] = useState("");
 
   const activeWallets = wallets.filter((w) => !w.archivedAt);
@@ -78,13 +79,8 @@ export function WalletStack({
     }
   }
 
-  function handleDrag(_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) {
-    if (count <= 1 || pending) return;
-    setDragOffset(info.offset.x);
-  }
-
   function handleDragEnd(_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) {
-    setDragOffset(0);
+    dragX.set(0);
     if (count <= 1 || pending) return;
     if (info.offset.x < -48 || info.velocity.x < -380) {
       step(1);
@@ -154,7 +150,6 @@ export function WalletStack({
             const scale = 1 - rel * 0.045;
             const dim = rel * 0.14;
             const zIndex = 20 - rel * 4;
-            const xShift = isFront ? dragOffset * 0.35 : 0;
 
             return (
               <motion.div
@@ -163,10 +158,11 @@ export function WalletStack({
                 style={{
                   zIndex,
                   ["--dim" as string]: dim.toFixed(2),
+                  x: isFront && !reducedMotion ? dragX : 0,
+                  rotate: isFront && !reducedMotion ? dragRotate : 0,
                 }}
                 animate={{
                   y,
-                  x: xShift,
                   scale,
                   opacity: 1,
                 }}
@@ -174,7 +170,7 @@ export function WalletStack({
                 drag={isFront && count > 1 && !pending ? "x" : false}
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.45}
-                onDrag={isFront ? handleDrag : undefined}
+                dragSnapToOrigin
                 onDragEnd={isFront ? handleDragEnd : undefined}
                 role={pending ? undefined : "button"}
                 tabIndex={pending ? -1 : isFront ? 0 : -1}

@@ -358,6 +358,19 @@ svg { flex: none; }
 .b-dk-menu.is-open {
   display: grid;
 }
+.b-dk-menu.is-open .b-dk-item {
+  animation: b-arc-in 380ms cubic-bezier(0.22, 1.25, 0.36, 1) calc(var(--arc-i, 0) * 28ms) both;
+}
+@keyframes b-arc-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-12px, 22px, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
 .b-dk-item {
   position: relative;
   display: flex;
@@ -444,6 +457,9 @@ svg { flex: none; }
     display: grid !important;
     gap: 6px;
     justify-items: stretch;
+  }
+  .b-dk-menu.is-open .b-dk-item {
+    animation: none;
   }
   .b-dk-item {
     flex-direction: column;
@@ -800,10 +816,10 @@ svg { flex: none; }
   min-height: 120px;
 }
 .b-strip.is-out {
-  animation: b-slideout 0.65s var(--ease-out) both;
+  animation: b-slideout 0.68s var(--ease-out) both;
 }
 @keyframes b-slideout {
-  from { transform: translateY(-32%); opacity: 0.6; }
+  from { transform: translateY(-44%); opacity: 0.72; }
   to { transform: translateY(0); opacity: 1; }
 }
 .b-day { padding: 14px 16px 4px; }
@@ -864,6 +880,7 @@ svg { flex: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .b-strip.is-out,
+  .b-dk-menu.is-open .b-dk-item,
   .wcard.is-sk::after {
     animation: none !important;
   }

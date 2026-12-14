@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
+import { springs } from "@/lib/motion/tokens";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { NotificationBell } from "@/modules/notifications/client/badge";
@@ -120,7 +121,15 @@ export function WalletShell({
               </header>
             )}
 
-            <div className="b-content">{children}</div>
+            <motion.div
+              key={pathname}
+              className="b-content"
+              initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={reducedMotion ? { duration: 0.01 } : springs.smooth}
+            >
+              {children}
+            </motion.div>
           </div>
         </main>
       </div>

@@ -229,7 +229,10 @@ export function WalletClaspDock() {
               href={dest.href}
               prefetch={false}
               className="b-dk-item"
-              style={{ ["--arc-x" as string]: `${ARC_OFFSETS[index]}px` }}
+              style={{
+                ["--arc-x" as string]: `${ARC_OFFSETS[index]}px`,
+                ["--arc-i" as string]: DESTINATIONS.length - 1 - index,
+              }}
               aria-current={isActive ? "page" : undefined}
               onClick={() => setMenuOpen(false)}
             >
