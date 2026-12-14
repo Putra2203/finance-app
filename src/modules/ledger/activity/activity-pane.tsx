@@ -31,6 +31,7 @@ import {
 import { dateLabel, money, transactionAmount, transactionLabel } from "../domain/presentation";
 import { OpeningWalletsForm, ReconcileForm, WalletForm } from "../wallets/wallet-forms";
 import { WalletCard } from "../wallets/wallet-card";
+import { ExpandedWalletCard } from "../wallets/expanded-wallet-card";
 import { WalletStack } from "../wallets/wallet-stack";
 import { walletRoleLabel } from "../wallets/wallet-variant";
 import { CategoryForm } from "./category-form";
@@ -489,9 +490,7 @@ export function ActivityPane({
 
       {wallet ? (
         <>
-          <div className="mx-auto w-full max-w-[400px]">
-            <WalletCard wallet={wallet} masked={masked} />
-          </div>
+          <ExpandedWalletCard wallet={wallet} masked={masked} />
 
           <Surface className="grid gap-2">
             <div className="flex items-baseline justify-between gap-2">

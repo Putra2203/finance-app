@@ -59,7 +59,7 @@ export function ReceiptStrip({
     <div className="b-hist">
       <div className="b-slit" aria-hidden="true" />
       <div className="b-strip-wrap">
-        <div className={`b-strip b-paper ${animate ? "is-out" : ""}`}>
+        <div key={walletId ?? "all"} className={`b-strip b-paper ${animate ? "is-out" : ""}`}>
           {groups.length === 0 ? (
             <div className="relative z-10 px-4 py-6 text-center text-sm text-[#5a5046]">
               {emptyMessage}

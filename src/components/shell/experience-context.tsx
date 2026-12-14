@@ -8,6 +8,12 @@ import { ToastBanner } from "@/components/ui/wallet-primitives";
 
 const PRIVACY_KEY = "compound-privacy-mode";
 
+export interface WalletFlipOrigin {
+  walletId: string;
+  rect: { left: number; top: number; width: number; height: number };
+  at: number;
+}
+
 interface ExperienceContextValue {
   masked: boolean;
   togglePrivacy: () => void;
@@ -16,6 +22,8 @@ interface ExperienceContextValue {
   wallets: Wallet[];
   activeWalletId: string | null;
   setActiveWalletId: (id: string | null) => void;
+  setWalletFlipOrigin: (origin: WalletFlipOrigin | null) => void;
+  consumeWalletFlipOrigin: (walletId: string) => WalletFlipOrigin | null;
 }
 
 const ExperienceContext = createContext<ExperienceContextValue | null>(null);
@@ -33,6 +41,19 @@ export function ExperienceProvider({
     () => initialWallets.find((w) => !w.archivedAt)?.id ?? null,
   );
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flipOriginRef = useRef<WalletFlipOrigin | null>(null);
+
+  const setWalletFlipOrigin = useCallback((origin: WalletFlipOrigin | null) => {
+    flipOriginRef.current = origin;
+  }, []);
+
+  const consumeWalletFlipOrigin = useCallback((walletId: string): WalletFlipOrigin | null => {
+    const current = flipOriginRef.current;
+    if (!current || current.walletId !== walletId) return null;
+    flipOriginRef.current = null;
+    if (Date.now() - current.at > 1500) return null;
+    return current;
+  }, []);
 
   useEffect(() => {
     try {
@@ -89,6 +110,8 @@ export function ExperienceProvider({
           wallets: activeWallets,
           activeWalletId: resolvedActiveId,
           setActiveWalletId,
+          setWalletFlipOrigin,
+          consumeWalletFlipOrigin,
         }}
       >
         {children}
@@ -96,6 +119,10 @@ export function ExperienceProvider({
       </ExperienceContext.Provider>
     </MotionConfig>
   );
+}
+
+export function useOptionalExperience() {
+  return useContext(ExperienceContext);
 }
 
 export function useExperience() {
@@ -115,6 +142,7 @@ export function useToast() {
 }
 
 export function useWalletDesk() {
-  const { wallets, activeWalletId, setActiveWalletId } = useExperience();
-  return { wallets, activeWalletId, setActiveWalletId };
+  const { wallets, activeWalletId, setActiveWalletId, setWalletFlipOrigin, consumeWalletFlipOrigin } =
+    useExperience();
+  return { wallets, activeWalletId, setActiveWalletId, setWalletFlipOrigin, consumeWalletFlipOrigin };
 }

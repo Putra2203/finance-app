@@ -232,6 +232,7 @@ export function WalletClaspDock() {
               style={{
                 ["--arc-x" as string]: `${ARC_OFFSETS[index]}px`,
                 ["--arc-i" as string]: DESTINATIONS.length - 1 - index,
+                ["--arc-idx" as string]: index,
               }}
               aria-current={isActive ? "page" : undefined}
               onClick={() => setMenuOpen(false)}

@@ -18,7 +18,7 @@ M5-01 through M5-03 are implemented. The owner-local database has `2026121107000
 
 **Next task** Continue [MVP Quality Assurance](MVP_RELEASE_QA.md). The owner confirmed production smoke, iPhone push navigation, a disposable restore, and a Gmail run at the three-hour cadence. Record hosted access, platform usage, and remaining device and Gmail checks.
 
-**Experience 2.0 (Direction B — Neo Physical Wallet)** On branch `experience-v2` (not merged/deployed). Production build (`npx next build --webpack`, 44/44 routes), lint, typecheck, and 60/60 unit tests pass; all 6 E2E suites (`m0`–`m5`) updated to English/Direction B. Verdict: **`EXPERIENCE V2 READY WITH CONDITIONS`** — see [docs/experience-v2/RELEASE_REPORT.md](experience-v2/RELEASE_REPORT.md) before Step 12.
+**Experience 2.0 (Direction B — Neo Physical Wallet)** F0–F4 fidelity correction complete locally on `main` (uncommitted, not deployed). Shared-geometry per-route skeletons, neutral parent fallback, `WalletStack` fan-out & 3D tilt, `ExpandedWalletCard` cross-route FLIP + mobile sticky pill, clasp-origin dock arc, and dev-only `/dev/experience-harness` verified live in Chrome DevTools + `lint`, `typecheck`, 60/60 unit tests, and `npx next build --webpack` (45/45 routes). Verdict: **`EXPERIENCE FIDELITY READY WITH CONDITIONS`** — see [docs/experience-v2/FIDELITY_CORRECTION_REPORT.md](experience-v2/FIDELITY_CORRECTION_REPORT.md) before committing/deploying.
 
 ## For each session
 

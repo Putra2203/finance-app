@@ -1,7 +1,14 @@
 "use client";
 
+import { WalletCard } from "@/modules/ledger/wallets/wallet-card";
 import { SkeletonBoundary, SkeletonSlot } from "./skeleton";
 import { MONEY_PLACEHOLDERS } from "./types";
+
+const SKELETON_WALLETS = {
+  blue: { id: "sk-blue", name: "BCA Paspor Blue", type: "BANK" as const, protected: false, balanceIdr: "0" },
+  shopeepay: { id: "sk-sp", name: "ShopeePay", type: "E_WALLET" as const, protected: false, balanceIdr: "0" },
+  savings: { id: "sk-sav", name: "Emergency Fund", type: "SAVINGS" as const, protected: true, balanceIdr: "0" },
+} as const;
 
 function ReceiptRowsSkeleton({ groups = 1, rowsPerGroup = 3 }: { groups?: number; rowsPerGroup?: number }) {
   const widths = [
@@ -34,7 +41,7 @@ function ReceiptRowsSkeleton({ groups = 1, rowsPerGroup = 3 }: { groups?: number
                             {null}
                           </SkeletonSlot>
                         </time>
-                        <span className="b-tx-m gap-1">
+                        <span className="b-tx-m">
                           <b>
                             <SkeletonSlot pending placeholder={row.merchant}>
                               {null}
@@ -65,24 +72,72 @@ function ReceiptRowsSkeleton({ groups = 1, rowsPerGroup = 3 }: { groups?: number
 }
 
 function PhysicalCardSkeleton({ variant = "blue" }: { variant?: "blue" | "shopeepay" | "savings" }) {
+  return <WalletCard wallet={SKELETON_WALLETS[variant]} skeleton sheen={false} />;
+}
+
+/**
+ * Neutral non-Home fallback for parent (app)/loading.tsx.
+ * Never displays Home-specific financial content while another destination loads.
+ */
+export function NeutralRouteSkeleton() {
   return (
-    <div className={`wcard wc-${variant} is-sk`} aria-hidden="true">
-      <span className="wc-tex" />
-      {variant === "blue" && (
-        <>
-          <span className="wc-chip">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-        </>
-      )}
-      <span className="wc-brand">Paspor Blue</span>
-      <span className="wc-name">Wallet</span>
-      <span className="wc-bal">{MONEY_PLACEHOLDERS.wallet}</span>
-      <span className="wc-type">DEBIT</span>
-    </div>
+    <SkeletonBoundary componentKey="route" status="pending" className="grid gap-4">
+      <div className="b-card-s grid gap-3">
+        <div className="h-4 w-24 rounded-md" data-sk-shape="" />
+        <div className="h-9 w-56 rounded-lg" data-sk-shape="" />
+        <div className="b-tray">
+          <i className="b-tray-fill w-full" data-sk-shape="" />
+        </div>
+      </div>
+      <div className="b-card-s grid gap-2.5">
+        <div className="h-5 w-40 rounded-md" data-sk-shape="" />
+        <div className="h-12 w-full rounded-[14px]" data-sk-shape="" />
+        <div className="h-12 w-full rounded-[14px]" data-sk-shape="" />
+      </div>
+    </SkeletonBoundary>
+  );
+}
+
+export function AssistantRouteSkeleton() {
+  return (
+    <SkeletonBoundary componentKey="route" status="pending" className="grid gap-4">
+      <div className="rounded-2xl border border-[rgba(182,164,255,0.3)] bg-[rgba(182,164,255,0.08)] p-3.5">
+        <SkeletonSlot pending placeholder="Assistant preview — conversational guidance is scheduled for a future milestone.">
+          {null}
+        </SkeletonSlot>
+      </div>
+      <div className="b-card-s grid gap-3">
+        <div className="h-16 w-4/5 rounded-[20px]" data-sk-shape="" />
+        <div className="h-12 w-full rounded-full" data-sk-shape="" />
+        <div className="h-12 w-full rounded-full" data-sk-shape="" />
+      </div>
+    </SkeletonBoundary>
+  );
+}
+
+export function ProfileRouteSkeleton() {
+  return (
+    <SkeletonBoundary componentKey="settings" status="pending" className="grid gap-4">
+      <div className="b-card-s flex items-center gap-3.5">
+        <span className="h-14 w-14 flex-none rounded-full" data-sk-shape="" />
+        <div className="grid gap-1.5">
+          <b className="text-lg">
+            <SkeletonSlot pending placeholder="Account owner">
+              {null}
+            </SkeletonSlot>
+          </b>
+          <small className="sub">
+            <SkeletonSlot pending placeholder="owner@example.com">
+              {null}
+            </SkeletonSlot>
+          </small>
+        </div>
+      </div>
+      <div className="b-card-s grid gap-3">
+        <div className="h-12 w-full rounded-[14px]" data-sk-shape="" />
+        <div className="h-12 w-full rounded-[14px]" data-sk-shape="" />
+      </div>
+    </SkeletonBoundary>
   );
 }
 
@@ -421,22 +476,12 @@ export function PlanRouteSkeleton() {
         </ul>
       </SkeletonBoundary>
 
-      {/* Daily Spending SVG skeleton */}
+      {/* Daily Spending SVG skeleton matching Plan viewBox 340x160 */}
       <SkeletonBoundary componentKey="spendChart" status="pending">
         <div className="b-card-s grid gap-3">
           <p className="eyebrow">Daily spending</p>
-          <svg viewBox="0 0 320 120" className="h-auto w-full" aria-hidden="true">
-            {[42, 74, 58, 92, 64, 80, 48].map((h, i) => (
-              <rect
-                key={i}
-                className="plot-sk"
-                x={12 + i * 44}
-                y={110 - h}
-                width="26"
-                height={h}
-                rx="6"
-              />
-            ))}
+          <svg viewBox="0 0 340 160" className="h-auto w-full" aria-hidden="true">
+            <rect className="plot-sk" x="40" y="14" width="296" height="124" rx="8" />
           </svg>
         </div>
       </SkeletonBoundary>
@@ -487,12 +532,12 @@ export function WealthRouteSkeleton() {
         </dl>
       </SkeletonBoundary>
 
-      {/* Wealth Journey Chart */}
+      {/* Wealth Journey Chart matching Wealth viewBox 340x210 */}
       <SkeletonBoundary componentKey="projection" status="pending">
         <div className="b-card-s grid gap-3">
           <p className="eyebrow">Wealth journey</p>
-          <svg viewBox="0 0 320 130" className="h-auto w-full" aria-hidden="true">
-            <rect className="plot-sk" x="8" y="18" width="304" height="96" rx="14" />
+          <svg viewBox="0 0 340 210" className="h-auto w-full" aria-hidden="true">
+            <rect className="plot-sk" x="50" y="14" width="280" height="170" rx="8" />
           </svg>
         </div>
       </SkeletonBoundary>

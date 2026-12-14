@@ -1,5 +1,5 @@
-import { HomeRouteSkeleton } from "@/lib/loading/route-skeletons";
+import { NeutralRouteSkeleton } from "@/lib/loading/route-skeletons";
 
 export default function ProtectedLoading() {
-  return <HomeRouteSkeleton />;
+  return <NeutralRouteSkeleton />;
 }

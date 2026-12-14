@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "motion/react";
 import { ChevronLeft, ChevronRight, Plus, Wallet as WalletIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Wallet } from "../domain/contracts";
 import { springs } from "@/lib/motion/tokens";
+import { useOptionalExperience } from "@/components/shell/experience-context";
 import { WalletCard } from "./wallet-card";
 import { walletRoleLabel } from "./wallet-variant";
 
@@ -33,9 +34,12 @@ export function WalletStack({
 }: WalletStackProps) {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
+  const stackRef = useRef<HTMLDivElement>(null);
   const dragX = useMotionValue(0);
   const dragRotate = useTransform(dragX, [-160, 0, 160], [-5.5, 0, 5.5]);
   const [liveMessage, setLiveMessage] = useState("");
+  const experience = useOptionalExperience();
+  const setWalletFlipOrigin = experience?.setWalletFlipOrigin ?? null;
 
   const activeWallets = wallets.filter((w) => !w.archivedAt);
   const count = activeWallets.length;
@@ -57,12 +61,38 @@ export function WalletStack({
     onSelectWallet(activeWallets[nextIdx].id);
   }
 
-  function openActive(wallet: Wallet) {
+  function openActive(wallet: Wallet, el?: HTMLElement | null) {
+    if (el && setWalletFlipOrigin && !reducedMotion) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        setWalletFlipOrigin({
+          walletId: wallet.id,
+          rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+          at: Date.now(),
+        });
+      }
+    }
     if (onOpenWallet) {
       onOpenWallet(wallet);
     } else {
       router.push(`/activity/wallets/${wallet.id}`);
     }
+  }
+
+  function handleStackPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (reducedMotion || pending || e.pointerType !== "mouse" || !stackRef.current) return;
+    const r = stackRef.current.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const rx = ((0.5 - (e.clientY - r.top) / r.height) * 5).toFixed(1);
+    const ry = (((e.clientX - r.left) / r.width - 0.5) * 7).toFixed(1);
+    stackRef.current.style.setProperty("--rx", `${rx}deg`);
+    stackRef.current.style.setProperty("--ry", `${ry}deg`);
+  }
+
+  function handleStackPointerLeave() {
+    if (!stackRef.current) return;
+    stackRef.current.style.removeProperty("--rx");
+    stackRef.current.style.removeProperty("--ry");
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -131,6 +161,7 @@ export function WalletStack({
     <section className={`b-deck ${className}`.trim()} aria-label="Wallet cards">
       <div className="b-mat">
         <div
+          ref={stackRef}
           className="b-stack"
           role="group"
           aria-roledescription="carousel"
@@ -138,6 +169,8 @@ export function WalletStack({
           aria-busy={pending || undefined}
           style={{ paddingTop: `${stackPaddingTop}px` }}
           onKeyDown={handleKeyDown}
+          onPointerMove={handleStackPointerMove}
+          onPointerLeave={handleStackPointerLeave}
         >
           {/* Invisible sizing card ensures exact ISO 1.586 height with zero JS ResizeObserver jitter */}
           <div className="invisible pointer-events-none" aria-hidden="true">
@@ -161,6 +194,7 @@ export function WalletStack({
                   x: isFront && !reducedMotion ? dragX : 0,
                   rotate: isFront && !reducedMotion ? dragRotate : 0,
                 }}
+                initial={reducedMotion || pending ? false : { y: stackPaddingTop, scale: 0.96, opacity: 0.85 }}
                 animate={{
                   y,
                   scale,
@@ -180,9 +214,9 @@ export function WalletStack({
                     ? `Open ${wallet.name}. Arrow keys switch wallet.`
                     : `Bring ${wallet.name} to front`
                 }
-                onClick={() => {
+                onClick={(e) => {
                   if (pending) return;
-                  if (isFront) openActive(wallet);
+                  if (isFront) openActive(wallet, e.currentTarget);
                   else onSelectWallet(wallet.id);
                 }}
               >

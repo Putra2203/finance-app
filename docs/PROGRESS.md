@@ -24,6 +24,7 @@ Planning and independent review are complete. The owner approved M0, and M0 pass
 | Experience 2.0 · E6 | Approved | Upgraded Notifications, Settings/Privacy/Profile, Assistant unavailable state, Login/Logout, PWA offline privacy screen, and error boundaries. |
 | Experience 2.0 · E7 | Approved | Completed loading & English consistency audit (0 interactive Indonesian UI strings remaining). |
 | Experience 2.0 · E8 | Hardened — Ready with conditions | Passed lint, typecheck, 60/60 unit tests, and `npx next build --webpack` (44/44 routes). Restored per-item notification read/unread toggle, updated all 6 Playwright E2E specs (`m0`–`m5`) to English/Direction B, verified 0 backend/CSP/migration changes. See [RELEASE_REPORT.md](experience-v2/RELEASE_REPORT.md) (`EXPERIENCE V2 READY WITH CONDITIONS`). |
+| Experience 2.0 · F0–F4 | Ready with conditions | Fidelity correction: neutral parent `(app)/loading.tsx`, shared-geometry per-route skeletons reusing `<WalletCard skeleton />`, `WalletStack` fan-out & 3D tilt, `ExpandedWalletCard` cross-route FLIP + mobile sticky pill, clasp-origin `WalletClaspDock` arc, dev-only `/dev/experience-harness`, live Chrome DevTools visual/geometry verification (`1.586` 0px drift, 7/7 route skeletons 0 overflow), `lint` + `typecheck` + 60/60 unit tests + `npx next build --webpack` (45/45 routes) PASS. See [FIDELITY_CORRECTION_REPORT.md](experience-v2/FIDELITY_CORRECTION_REPORT.md) (`EXPERIENCE FIDELITY READY WITH CONDITIONS`). |
 
 ## M0 acceptance
 
