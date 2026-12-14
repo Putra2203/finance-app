@@ -23,7 +23,7 @@ Planning and independent review are complete. The owner approved M0, and M0 pass
 | Experience 2.0 · E5 | Approved | Rebuilt `/plan` and `/wealth` in Direction B with pure SVG charts, envelopes, milestone map, and M4 deterministic projection. |
 | Experience 2.0 · E6 | Approved | Upgraded Notifications, Settings/Privacy/Profile, Assistant unavailable state, Login/Logout, PWA offline privacy screen, and error boundaries. |
 | Experience 2.0 · E7 | Approved | Completed loading & English consistency audit (0 interactive Indonesian UI strings remaining). |
-| Experience 2.0 · E8 | Complete — Ready with conditions | Added canonical financial invariant regression test, passed lint, typecheck, and 60/60 unit tests, verified 0 backend/CSP/reference edits, and authored [RELEASE_REPORT.md](experience-v2/RELEASE_REPORT.md) (`EXPERIENCE V2 READY WITH CONDITIONS`). |
+| Experience 2.0 · E8 | Hardened — Ready with conditions | Passed lint, typecheck, 60/60 unit tests, and `npx next build --webpack` (44/44 routes). Restored per-item notification read/unread toggle, updated all 6 Playwright E2E specs (`m0`–`m5`) to English/Direction B, verified 0 backend/CSP/migration changes. See [RELEASE_REPORT.md](experience-v2/RELEASE_REPORT.md) (`EXPERIENCE V2 READY WITH CONDITIONS`). |
 
 ## M0 acceptance
 

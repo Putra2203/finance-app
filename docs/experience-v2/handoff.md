@@ -2,17 +2,15 @@
 
 ## Current State
 
-- **All milestones E0–E8 are complete.**
+- **Branch**: `experience-v2` (not merged into `main`, not deployed).
 - **Release Verdict**: **`EXPERIENCE V2 READY WITH CONDITIONS`** — see [RELEASE_REPORT.md](RELEASE_REPORT.md).
-- **Verified in E8**:
-  - `npm run lint`: PASS
-  - `npm run typecheck`: PASS
-  - `npm run test`: PASS (7 files, **60/60** tests, including canonical financial invariant test)
-  - Zero modifications to `supabase/`, `src/app/api/`, `src/proxy.ts`, `next.config.ts`, or `design-exploration/`.
-  - Not merged or deployed to production.
+- **Resolved in Release-Condition Pass**:
+  - Production build verified via `npx next build --webpack` (44/44 routes, TypeScript clean, `Instrument Serif` self-hosted).
+  - Restored per-item `Mark read` / `Mark unread` button in `src/modules/notifications/client/center.tsx`.
+  - Updated all 6 Playwright E2E specs (`tests/e2e/m0.spec.ts`–`m5.spec.ts`) to Experience 2.0 English / Direction B selectors while preserving 100% of assertions.
+  - Verified `npm run lint` PASS, `npm run typecheck` PASS, `npm run test` PASS (7 files, **60/60** tests), and 100% production compatibility (0 migrations/API/CSP/infra changes).
 
-## Remaining Owner Actions Before Release
+## Remaining Conditions Before Step 12 (Final Production Release)
 
-1. Run `npm run build` and smoke-test `npm run start` locally (outside loopback restriction) to verify production CSP with `motion/react` and self-hosted `Instrument Serif`.
-2. Run `npm run test:integration` and update/run `npm run test:e2e` with English selectors + multi-viewport visual inspection (`320`, `390×844`, `430`, `768`, `800`, `1440`).
-3. Confirm the Physical iPhone 12 PWA checklist in [RELEASE_REPORT.md](RELEASE_REPORT.md#9-physical-iphone-12-owner-verification-checklist-not-yet-confirmed).
+1. Start local Supabase and run `npm run test:integration` and `npm run test:e2e` (plus live `next start` CSP check).
+2. Confirm the Physical iPhone 12 PWA checklist in [RELEASE_REPORT.md](RELEASE_REPORT.md#5-physical-iphone-12-owner-verification-checklist-open).

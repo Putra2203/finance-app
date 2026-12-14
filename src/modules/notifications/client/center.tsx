@@ -180,6 +180,15 @@ export function NotificationCenter({ timezone, initial }: { timezone: string; in
                 </Link>
                 <button
                   type="button"
+                  className="b-btn text-xs"
+                  data-variant="ghost"
+                  disabled={busy}
+                  onClick={() => void mark(item.readAt ? "unread" : "read", item.id)}
+                >
+                  {item.readAt ? "Mark unread" : "Mark read"}
+                </button>
+                <button
+                  type="button"
                   className="b-rnd"
                   data-ghost="true"
                   disabled={busy}
