@@ -112,14 +112,20 @@ export async function runSync(worker: WorkerRpc, env: GmailEnv, owner: string | 
         try {
           const full = await client.message(id, true);
           if (full?.id !== id || identify(full, claim.config) !== provider) throw new GoogleError("body_unavailable");
-          source = normalizedSource(provider, full, claim.config.providers[provider], adapter);
+          source = normalizedSource(provider, full, claim.config.providers[provider], adapter, {
+            allProviders: claim.config.providers,
+            autoPost: env.autoPost,
+          });
         } catch (error) {
           if (error instanceof GoogleError && !["body_unavailable", "response_too_large"].includes(error.code)) throw error;
           source = { provider, messageId: id, version: adapter.version, reason: "parser_failure",
             details: { receivedAt: new Date(Number(metadata.internalDate)).toISOString() } };
         }
       } else {
-        source = normalizedSource(provider, metadata, claim.config.providers[provider], adapter);
+        source = normalizedSource(provider, metadata, claim.config.providers[provider], adapter, {
+          allProviders: claim.config.providers,
+          autoPost: env.autoPost,
+        });
       }
       await work("ingest", { source });
     }

@@ -26,7 +26,8 @@ export function gmailEnv(source: NodeJS.ProcessEnv = process.env, allowDisabled 
     }
     if (!keys.has(keyVersion)) return null;
     return { ...base, clientId, clientSecret, redirectUri, serviceKey, cronSecret, keyVersion, keys,
-      scheduled: source.GMAIL_SCHEDULE_ENABLED === "true" };
+      scheduled: source.GMAIL_SCHEDULE_ENABLED === "true",
+      autoPost: source.GMAIL_AUTO_POST_ENABLED !== "false" };
   } catch {
     return null;
   }

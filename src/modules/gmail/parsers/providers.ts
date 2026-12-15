@@ -37,6 +37,7 @@ const eventSchema = z.strictObject({
   counterparty: safeText(100).optional(),
   categoryName: safeText(60).optional(),
   reference: safeText(128).optional(),
+  strongReference: safeText(128).optional(),
   transferRef: safeText(128).optional(),
   // A reference is authoritative only for the exact event scope proven by a verified format.
   authoritativeReference: z.boolean().optional(),
@@ -106,7 +107,14 @@ export function plainText(message: Message) {
   return mimeTexts(message, "text/plain")?.join("\n").trim() ?? "";
 }
 
-export function normalizedSource(provider: Provider, message: Message, providerConfig: SyncConfig["providers"][Provider], adapter: Adapter) {
+export function normalizedSource(
+  provider: Provider,
+  message: Message,
+  providerConfig: SyncConfig["providers"][Provider],
+  adapter: Adapter,
+  options: { allProviders?: SyncConfig["providers"]; autoPost?: boolean } = {},
+) {
+  const autoPost = options.autoPost ?? true;
   const receivedAt = new Date(Number(message.internalDate)).toISOString();
   const base = { provider, messageId: message.id, version: adapter.version };
   const basic = { receivedAt, walletId: providerConfig?.walletId };
@@ -130,21 +138,61 @@ export function normalizedSource(provider: Provider, message: Message, providerC
   const data = event.data;
   if (data.currency !== "IDR") return { ...base, reason: "invalid_currency", details: basic };
   const effectiveAt = data.effectiveAt ? new Date(data.effectiveAt).toISOString() : undefined;
-  const verified = Boolean(effectiveAt && adapter.verified && adapter.authentic(message) && data.confidence === "high");
+  const authenticVerified = Boolean(effectiveAt && adapter.verified && adapter.authentic(message) && data.confidence === "high");
+  const verified = authenticVerified && autoPost;
   const { amountIdr, direction, classification, feeIdr, counterparty, reference } = data;
-  const transfer = ["top_up", "internal_transfer"].includes(classification);
+
+  // Single-email BCA -> ShopeePay VA top-up can auto-post directly as TRANSFER (+ FEE)
+  // when both BCA and ShopeePay wallets are mapped to distinct wallets.
+  const shopeeWalletId = options.allProviders?.SHOPEEPAY?.walletId;
+  const directTopUpTransfer = Boolean(
+    classification === "top_up"
+    && provider === "BCA"
+    && direction === "OUT"
+    && counterparty === "ShopeePay"
+    && basic.walletId
+    && shopeeWalletId
+    && shopeeWalletId !== basic.walletId
+    && effectiveAt,
+  );
+
+  const transfer = !directTopUpTransfer && ["top_up", "internal_transfer"].includes(classification);
   const type = ((classification === "merchant_payment" || classification === "wallet_payment") && direction === "OUT") ? "EXPENSE"
     : classification === "fee" && direction === "OUT" ? "FEE" : classification === "refund" && direction === "IN" ? "REFUND" : null;
   // Generic incoming and outgoing transfers require the owner's accounting decision.
-  const bundle = type && basic.walletId && effectiveAt ? transactionCreate.safeParse({ transaction: {
-    walletId: basic.walletId, amountIdr, effectiveAt, description: counterparty ?? "", type,
-  } }) : null;
+  const bundle = directTopUpTransfer && basic.walletId && shopeeWalletId && effectiveAt
+    ? transactionCreate.safeParse({
+        transaction: {
+          walletId: basic.walletId,
+          toWalletId: shopeeWalletId,
+          amountIdr,
+          effectiveAt,
+          description: "Top up ShopeePay",
+          type: "TRANSFER",
+        },
+        ...(feeIdr ? { fee: { amountIdr: feeIdr } } : {}),
+      })
+    : type && basic.walletId && effectiveAt
+      ? transactionCreate.safeParse({
+          transaction: {
+            walletId: basic.walletId,
+            amountIdr,
+            effectiveAt,
+            description: counterparty ?? "",
+            type,
+          },
+        })
+      : null;
+
   const fingerprint = hash(JSON.stringify([basic.walletId, effectiveAt ?? data.reportedLocalTime, amountIdr, direction, classification, counterparty ?? null, feeIdr ?? null]));
-  const strongKey = verified && reference && basic.walletId && data.authoritativeReference
-    ? hash(JSON.stringify([basic.walletId, direction, classification, reference])) : undefined;
-  const reason = !adapter.verified ? "unverified_format" : !verified ? "uncertain_provenance"
+  const rawStrongRef = data.strongReference ?? reference;
+  const strongKey = authenticVerified && rawStrongRef && basic.walletId && data.authoritativeReference
+    ? hash(JSON.stringify([basic.walletId, direction, classification, rawStrongRef])) : undefined;
+  const reason = !adapter.verified ? "unverified_format"
+    : !authenticVerified ? "uncertain_provenance"
+    : !autoPost ? "auto_post_disabled"
     : !basic.walletId ? "wallet_mapping"
-    : !transfer && feeIdr ? "uncertain_fee"
+    : !transfer && !directTopUpTransfer && feeIdr ? "uncertain_fee"
     : !transfer && !bundle?.success ? "uncertain_classification" : null;
   return { ...base, reason, strongKey, fingerprint, details: { ...basic, effectiveAt, amountIdr, feeIdr, direction, classification, counterparty,
     reportedLocalTime: data.reportedLocalTime, reportedTotalIdr: data.reportedTotalIdr, reference, categoryName: verified ? data.categoryName : undefined, transferRef: transfer && verified && data.transferRef ? hash(data.transferRef) : undefined, transfer, verified,

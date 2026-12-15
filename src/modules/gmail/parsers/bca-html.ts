@@ -71,9 +71,10 @@ export function transactionTable(html: string, intro: string, fieldNames: Readon
       if (!separator || fields.has(key)) ambiguous = true;
       fields.set(key, cells.length === 2 ? value.replace(/^:\s*/, "") : value);
     }
-    // The older virtual-account receipt relies on its wrapper. Transfer and
-    // payment receipts can also be identified by their direct transaction rows.
-    if (!wrapped && !fields.has("Transfer Amount") && !fields.has("Transaction Type")) continue;
+    // The older virtual-account receipt relies on its wrapper. Transfer,
+    // inter-bank (BI-FAST), and QRIS receipts can also be identified by their direct rows.
+    if (!wrapped && !fields.has("Transfer Amount") && !fields.has("Transaction Type")
+      && !(fields.has("Transfer Type") && fields.has("Amount"))) continue;
     if (!fields.has("Status") || !fields.has("Transaction Date") || !fields.has("Reference No.")) continue;
     if (ambiguous || result) return null;
     result = fields;

@@ -20,6 +20,7 @@ export const reviewReasons: Record<string, string> = {
   uncertain_classification: "Transaction type needs confirmation",
   uncertain_fee: "Fee details need confirmation",
   uncertain_provenance: "Email sender provenance unverified",
+  auto_post_disabled: "Auto-posting is paused",
   invalid_amount: "Invalid amount extracted",
   invalid_currency: "Currency not supported",
   message_unavailable: "Email message unavailable",

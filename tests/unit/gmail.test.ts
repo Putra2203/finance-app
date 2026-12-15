@@ -60,20 +60,169 @@ describe("M3 provider and provenance boundary", () => {
   });
 });
 
-describe("myBCA journal formats from the screenshots", () => {
-  function source(text: string, mimeType = "text/plain") {
+describe("myBCA journal formats and Smart Auto-Posting", () => {
+  const shopeeWalletId = "b872c27d-4640-4895-a279-7e92f1bfa999";
+  const allProviders = {
+    BCA: setup,
+    SHOPEEPAY: { enabled: false, walletId: shopeeWalletId },
+  };
+  const bcaInterbankText = [
+    "Hello NAMA UJI,",
+    "You just made a transaction through myBCA.",
+    "Here are the details of your transaction :",
+    "Status : Successful",
+    "Transaction Date : 02 Nov 2026 12:19:43",
+    "Transfer Type : Transfer to BANK BRI",
+    "Source of Fund : 0000xxxx00",
+    "Beneficiary Name : PENERIMA CONTOH",
+    "Beneficiary Bank : BANK BRI",
+    "Amount : IDR 3,000,000.00",
+    "Fee : IDR 2,500.00",
+    "Transfer Method : BI FAST",
+    "Reference No. : 20261102CENAIDJA0000000047",
+  ].join("\n");
+  const bcaInterbankHtml = `<html><body><p>You just made a transaction through myBCA.</p><table>
+    <tr><td>Status</td><td>: Successful</td></tr>
+    <tr><td>Transaction Date</td><td>: 02 Nov 2026 12:19:43</td></tr>
+    <tr><td>Transfer Type</td><td>: Transfer to BANK BRI</td></tr>
+    <tr><td>Beneficiary Name</td><td>: PENERIMA CONTOH</td></tr>
+    <tr><td>Beneficiary Bank</td><td>: BANK BRI</td></tr>
+    <tr><td>Amount</td><td>: IDR 3,000,000.00</td></tr>
+    <tr><td>Fee</td><td>: IDR 2,500.00</td></tr>
+    <tr><td>Reference No.</td><td>: 20261102CENAIDJA0000000047</td></tr>
+  </table></body></html>`;
+
+  function source(
+    text: string,
+    mimeType = "text/plain",
+    opts: {
+      authentic?: boolean;
+      internalDate?: string;
+      authHeader?: string;
+      allProviders?: typeof allProviders;
+      autoPost?: boolean;
+    } = {},
+  ) {
     const mail = fixtureMail("bca-screen-review", "BCA", null);
+    if (opts.internalDate) mail.internalDate = opts.internalDate;
+    if (opts.authentic) {
+      mail.payload.headers = [
+        { name: "From", value: "BCA <bca@bca.co.id>" },
+        { name: "Subject", value: "Internet Transaction Journal" },
+        {
+          name: "Authentication-Results",
+          value: opts.authHeader ?? "mx.google.com; dkim=pass header.i=@bca.co.id header.s=bca; spf=pass smtp.mailfrom=bca@bca.co.id; dmarc=pass",
+        },
+      ];
+    }
     mail.payload.parts = [{ mimeType, body: { data: Buffer.from(text).toString("base64url") } }];
-    return normalizedSource("BCA", mail, setup, liveAdapters.BCA);
+    return normalizedSource("BCA", mail, setup, liveAdapters.BCA, {
+      allProviders: opts.allProviders,
+      autoPost: opts.autoPost,
+    });
   }
 
-  it("extracts one outgoing top-up for review without inferring a time zone, fee or verified reference", () => {
+  it("auto-posts DKIM-verified BCA QRIS payment as EXPENSE and blocks spoofed headers or kill switch", () => {
+    const receivedMs = String(Date.parse("2026-03-09T14:40:00+07:00"));
+    const auto = source(bcaQrisHtml, "text/html", { authentic: true, internalDate: receivedMs });
+    expect(auto).toMatchObject({
+      provider: "BCA",
+      version: "bca-my-bca-journal-v4",
+      reason: null,
+      details: {
+        classification: "merchant_payment",
+        direction: "OUT",
+        amountIdr: "27500",
+        counterparty: "TOKO CONTOH",
+        effectiveAt: "2026-03-09T07:24:34.000Z",
+        reference: "…987654",
+        verified: true,
+        bundle: { transaction: { type: "EXPENSE", walletId, amountIdr: "27500", description: "TOKO CONTOH" } },
+      },
+    });
+    expect(auto).toMatchObject({ strongKey: expect.stringMatching(/^[A-Za-z0-9_-]{32,}$/) });
+    expect(JSON.stringify(auto)).not.toContain("TEST-QRIS");
+
+    // Kill switch disables auto-posting cleanly
+    const paused = source(bcaQrisHtml, "text/html", { authentic: true, internalDate: receivedMs, autoPost: false });
+    expect(paused).toMatchObject({ reason: "auto_post_disabled", details: { verified: false } });
+
+    // Spoofed / non-Google Authentication-Results or wrong DKIM domain is rejected to review
+    const spoofedRelay = source(bcaQrisHtml, "text/html", {
+      authentic: true,
+      internalDate: receivedMs,
+      authHeader: "evil.example.com; dkim=pass header.i=@bca.co.id; spf=pass",
+    });
+    expect(spoofedRelay).toMatchObject({ reason: "uncertain_provenance", details: { verified: false } });
+
+    const wrongDomain = source(bcaQrisHtml, "text/html", {
+      authentic: true,
+      internalDate: receivedMs,
+      authHeader: "mx.google.com; dkim=pass header.i=@bca.co.id.evil.com; spf=pass",
+    });
+    expect(wrongDomain.reason).toBe("uncertain_provenance");
+  });
+
+  it("auto-posts DKIM-verified BCA -> ShopeePay VA top-up with fee as balanced TRANSFER when both wallets are mapped", () => {
+    const receivedMs = String(Date.parse("2026-02-07T10:35:00+07:00"));
+    const withFee = bcaTopUpText.replace("Total Payment : IDR 75,000.00", "Total Payment : IDR 76,000.00");
+    const auto = source(withFee, "text/plain", { authentic: true, internalDate: receivedMs, allProviders });
+    expect(auto).toMatchObject({
+      reason: null,
+      details: {
+        classification: "top_up",
+        amountIdr: "75000",
+        feeIdr: "1000",
+        reportedTotalIdr: "76000",
+        transfer: false,
+        verified: true,
+        bundle: {
+          transaction: {
+            type: "TRANSFER",
+            walletId,
+            toWalletId: shopeeWalletId,
+            amountIdr: "75000",
+            description: "Top up ShopeePay",
+          },
+          fee: { amountIdr: "1000" },
+        },
+      },
+    });
+    expect(auto).toMatchObject({ strongKey: expect.stringMatching(/^[A-Za-z0-9_-]{32,}$/) });
+
+    // Without ShopeePay wallet mapped, stays in review as unmatched transfer
+    const unmapped = source(withFee, "text/plain", { authentic: true, internalDate: receivedMs });
+    expect(unmapped).toMatchObject({ details: { transfer: true } });
+    expect(unmapped.details).not.toHaveProperty("bundle", expect.anything());
+  });
+
+  it.each([
+    ["text/plain", bcaInterbankText],
+    ["text/html", bcaInterbankHtml],
+  ])("parses inter-bank BI-FAST transfer with Fee for owner review (%s)", (mime, body) => {
+    const receivedMs = String(Date.parse("2026-11-02T12:57:00+07:00"));
+    const item = source(body, mime, { authentic: true, internalDate: receivedMs });
+    expect(item).toMatchObject({
+      reason: "uncertain_provenance",
+      details: {
+        classification: "outgoing_transfer",
+        direction: "OUT",
+        amountIdr: "3000000",
+        feeIdr: "2500",
+        counterparty: "PENERIMA CONTOH · BANK BRI",
+        effectiveAt: "2026-11-02T05:19:43.000Z",
+        reference: "…000047",
+        verified: false,
+      },
+    });
+  });
+
+  it("extracts one outgoing top-up for review when sender is unauthenticated", () => {
     const candidate = source(bcaTopUpText);
-    expect(candidate).toMatchObject({ provider: "BCA", reason: "unverified_format", details: {
+    expect(candidate).toMatchObject({ provider: "BCA", reason: "uncertain_provenance", details: {
       classification: "top_up", direction: "OUT", amountIdr: "75000", reportedTotalIdr: "75000",
       reportedLocalTime: "2026-02-07T10:20:30", counterparty: "ShopeePay", reference: "…123456", verified: false,
     } });
-    expect(candidate.details).not.toHaveProperty("effectiveAt", expect.anything());
     expect(candidate.details).not.toHaveProperty("feeIdr", expect.anything());
     expect(candidate.details).not.toHaveProperty("bundle", expect.anything());
     expect(candidate).not.toHaveProperty("strongKey", expect.anything());
@@ -85,7 +234,7 @@ describe("myBCA journal formats from the screenshots", () => {
       .replace("75,000.00", "<b>75,000.00</b>")
       .replace("IDR <b>", "IDR&nbsp;<b>");
     const candidate = source(body, "text/html");
-    expect(candidate).toMatchObject({ version: "bca-my-bca-journal-v3", reason: "unverified_format", details: {
+    expect(candidate).toMatchObject({ version: "bca-my-bca-journal-v4", reason: "uncertain_provenance", details: {
       classification: "top_up", amountIdr: "75000", reportedTotalIdr: "75000", verified: false,
     } });
     expect(JSON.stringify(candidate)).not.toMatch(/example.invalid|TEST-REF|PENGGUNA UJI/);
@@ -96,24 +245,22 @@ describe("myBCA journal formats from the screenshots", () => {
     ["text/html", bcaTransferHtml],
   ])("reads outgoing BCA transfers for review (%s)", (mime, body) => {
     const candidate = source(body, mime);
-    expect(candidate).toMatchObject({ reason: "unverified_format", details: {
+    expect(candidate).toMatchObject({ reason: "uncertain_provenance", details: {
       classification: "outgoing_transfer", direction: "OUT", amountIdr: "21000", counterparty: "PENERIMA CONTOH",
       reportedLocalTime: "2026-03-09T11:22:33", reference: "…123456", transfer: false, verified: false,
     } });
-    expect(candidate.details).not.toHaveProperty("effectiveAt", expect.anything());
     expect(JSON.stringify(candidate)).not.toMatch(/TEST-TRF|0000000001|CATATAN UJI/);
   });
 
   it.each([
     ["text/plain", bcaQrisText],
     ["text/html", bcaQrisHtml.replace("TEST-QRIS-987654", "TEST-QRIS-<br>987654")],
-  ])("reads QRIS expenses for review (%s)", (mime, body) => {
+  ])("reads unauthenticated QRIS expenses for review (%s)", (mime, body) => {
     const candidate = source(body, mime);
-    expect(candidate).toMatchObject({ reason: "unverified_format", details: {
+    expect(candidate).toMatchObject({ reason: "uncertain_provenance", details: {
       classification: "merchant_payment", direction: "OUT", amountIdr: "27500", counterparty: "TOKO CONTOH",
       reportedLocalTime: "2026-03-09T14:24:34", reference: "…987654", verified: false,
     } });
-    expect(candidate.details).not.toHaveProperty("effectiveAt", expect.anything());
     expect(JSON.stringify(candidate)).not.toMatch(/TEST-QRIS|000000000000000000[12]|LOKASI UJI/);
   });
 
@@ -130,7 +277,7 @@ describe("myBCA journal formats from the screenshots", () => {
     const example = (extra: string) => bcaTopUpHtml.replace("</body>", extra + "</body>");
     const table = `<table>${bcaTopUpRows}</table>`;
     const hidden = `<script type="text/plain">${table}</script><div hidden>${table}</div><!--${table}-->`;
-    expect(source(example(hidden), "text/html").reason).toBe("unverified_format");
+    expect(source(example(hidden), "text/html").reason).toBe("uncertain_provenance");
     expect(source(example(`<div class="table-box">${table}</div>`), "text/html").reason).toBe("unsupported_format");
     expect(source(bcaTopUpHtml.replace(`<table>${bcaTopUpRows}</table>`, hidden), "text/html").reason).toBe("unsupported_format");
     const mail = fixtureMail("bca-attachment", "BCA", null);
@@ -153,10 +300,9 @@ describe("myBCA journal formats from the screenshots", () => {
     expect(identify(mail, settings)).toBeNull();
   });
 
-  it("shows differing totals for review without assigning the difference as a fee", () => {
+  it("extracts fee difference on VA top-up when Total Payment exceeds Pay Amount", () => {
     const item = source(bcaTopUpText.replace("Total Payment : IDR 75,000.00", "Total Payment : IDR 76,000.00"));
-    expect(item.details).toMatchObject({ amountIdr: "75000", reportedTotalIdr: "76000" });
-    expect(item.details).not.toHaveProperty("feeIdr", expect.anything());
+    expect(item.details).toMatchObject({ amountIdr: "75000", feeIdr: "1000", reportedTotalIdr: "76000" });
   });
 
   it("rejects ambiguous fields, non-success status, other destinations and unsupported amount or MIME formats", () => {
